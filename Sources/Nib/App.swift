@@ -1,0 +1,178 @@
+import AppKit
+import Combine
+import SwiftUI
+
+@main
+enum NibMain {
+    static func main() {
+        if let exitCode = SelfTest.runIfRequested() { exit(exitCode) }
+        if let exitCode = MainActor.assumeIsolated({ Snapshots.renderIconIfRequested() }) { exit(exitCode) }
+
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let settings = SettingsStore.shared
+    private let catalog = PromptCatalog.shared
+    private lazy var runner = CommandRunner(settings: settings)
+    private var statusItem: NSStatusItem!
+    private var settingsWindow: NSWindow?
+    private var registeredHotKeys: [UInt32] = []
+    private var subscriptions = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = makeMainMenu()
+        if let directory = Snapshots.requestedDirectory {
+            Snapshots.render(into: directory, settingsWindow: makeSettingsWindow)
+            return
+        }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "pencil.tip", accessibilityDescription: "Nib")
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+
+        Indicator.shared.onOpenSettings = { [weak self] in self?.openSettings() }
+
+        // Re-register when shortcuts change; release them all while one is being recorded.
+        settings.$shortcuts.combineLatest(settings.$isRecordingShortcut)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.registerHotKeys() }
+            .store(in: &subscriptions)
+
+        if !TextBridge.isTrusted { TextBridge.requestTrust() }
+        if !settings.requestSettings().hasAnyKey || settings.shortcuts.isEmpty { openSettings() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    // MARK: Hotkeys
+
+    private func registerHotKeys() {
+        registeredHotKeys.forEach(HotKeyCenter.shared.unregister)
+        registeredHotKeys = []
+        guard !settings.isRecordingShortcut else { return }
+
+        var conflicts = Set<String>()
+        for (commandID, shortcut) in settings.shortcuts {
+            guard let command = catalog.command(id: commandID) else { continue }
+            if let id = HotKeyCenter.shared.register(shortcut, handler: { [weak self] in self?.runner.run(command) }) {
+                registeredHotKeys.append(id)
+            } else {
+                conflicts.insert(commandID)
+            }
+        }
+        if settings.conflictingShortcuts != conflicts { settings.conflictingShortcuts = conflicts }
+    }
+
+    // MARK: Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.autoenablesItems = false
+
+        if !TextBridge.isTrusted {
+            menu.addItem(item("Allow Accessibility Access…", #selector(openAccessibility),
+                              symbol: "exclamationmark.triangle.fill"))
+            menu.addItem(.separator())
+        }
+
+        for group in catalog.groups {
+            menu.addItem(.sectionHeader(title: group.name))
+            for command in group.commands {
+                let entry = item(command.title, #selector(runFromMenu(_:)),
+                                 symbol: CommandStyle.symbol(for: command.id))
+                entry.representedObject = command.id
+                if let shortcut = settings.shortcuts[command.id], let key = shortcut.keyEquivalent {
+                    entry.keyEquivalent = key
+                    entry.keyEquivalentModifierMask = shortcut.menuModifierMask
+                }
+                // While recording, voice items finish the recording.
+                entry.isEnabled = !runner.isBusy || (runner.isRecording && command.isVoice)
+                menu.addItem(entry)
+            }
+        }
+
+        menu.addItem(.separator())
+        menu.addItem(item("Settings…", #selector(openSettings), key: ",", symbol: "gearshape"))
+        menu.addItem(item("Quit Nib", #selector(quit), key: "q", symbol: "power"))
+    }
+
+    private func item(_ title: String, _ action: Selector, key: String = "", symbol: String? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+        return item
+    }
+
+    @objc private func runFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let command = catalog.command(id: id) else { return }
+        // Let the menu finish closing so focus is back in the target app.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.runner.run(command) }
+    }
+
+    @objc private func openAccessibility() {
+        TextBridge.requestTrust()
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
+    @objc func openSettings() {
+        if settingsWindow == nil {
+            let window = makeSettingsWindow(.general)
+            window.setFrameAutosaveName("NibSettings")
+            if !window.setFrameUsingName("NibSettings") { window.center() }
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// A modern unified-toolbar window; SwiftUI drives its title, toolbar and sidebar.
+    private func makeSettingsWindow(_ page: SettingsPage) -> NSWindow {
+        let hosting = NSHostingController(rootView: SettingsView(page: page))
+        hosting.sceneBridgingOptions = [.toolbars, .title]
+        let window = NSWindow(contentViewController: hosting)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .automatic
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 820, height: 640))
+        return window
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    /// Accessory apps have no menu bar, but text fields still need ⌘C/⌘V/⌘A/⌘Z.
+    private func makeMainMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: "Quit Nib", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        main.addItem(editItem)
+        return main
+    }
+}

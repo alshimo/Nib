@@ -1,0 +1,69 @@
+# Nib
+
+A native macOS menu-bar app for rewriting text in place. Select text anywhere, press a shortcut, and Nib replaces the selection with the result. While it works, a small glass indicator floats next to the selection and your app keeps focus.
+
+Includes 29 commands: voice (translate, polished message, reply, edit), rewrite (natural, workplace, friendly, shorter, funnier), translate (English, casual English, Turkish, Persian, Spanish, formal Spanish), show a translation without replacing your text (English, casual English, Turkish, Persian, Spanish), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
+
+## Build and install
+
+Requires macOS 14+ and Xcode (or the Command Line Tools).
+
+```sh
+scripts/build.sh --install   # build, copy to ~/Applications/Nib.app, launch
+scripts/build.sh --test      # build and run offline checks
+```
+
+## First run
+
+1. Allow **Nib** in System Settings → Privacy & Security → Accessibility.
+2. Open Nib Settings (menu-bar nib icon → Settings…). Under **AI Models**, add an OpenAI and/or OpenRouter key. Keys are stored in the Keychain.
+3. Under **Commands**, click a shortcut field and press keys. Esc cancels; ⌫ clears. If a row says the shortcut is taken, another app already owns it.
+4. Optional: under **Context**, describe yourself, your team and your terminology. This is sent with every request.
+
+## Voice
+
+Press a voice shortcut, speak (any language, mixing Persian and English is fine), then press the same shortcut again or click **Done**. Esc cancels. A red pill with live levels shows while recording; recordings stop after 5 minutes and are deleted right after transcription.
+
+| Command | Before you start | Result |
+| --- | --- | --- |
+| Voice → English | Put the cursor where the text should go | Translation pasted at the cursor |
+| Voice → Polished Message | Put the cursor where the text should go | A clean written version of what you said, pasted |
+| Voice Reply | Select the message you're replying to | Your spoken reply (or instructions for it) as a polished reply, copied to the clipboard |
+| Voice Edit | Select the text to change | The selection, rewritten as you asked |
+
+Voice needs an OpenAI key (OpenRouter can't transcribe) and microphone access. Settings → **Voice** sets the spoken-language hint, the transcription model and a vocabulary of names to spell correctly. If you speak whole English messages, set the language to **Detect automatically**: a Persian hint transcribes English speech into Persian.
+
+## Show commands
+
+**Show in English / Persian / Turkish / Spanish / Casual English** translate the selection and show it in a card next to it, leaving your text untouched. Useful for reading a message in another language. The card has **Copy** (Return), **Replace** (pastes it over the selection) and **Original** (copies the source text). Persian results read right to left.
+
+## How a command runs
+
+1. Reads the selection through Accessibility. If that's empty (Slack and other Electron apps) or it's mixed Persian/English for a translation command, it sends a real ⌘C instead, then restores your clipboard.
+2. Shows the indicator below the selection, or next to the pointer if the selection's position isn't available. Esc cancels.
+3. Calls the model. GPT models use your OpenAI key when it's set; everything else goes through OpenRouter.
+4. If the same app and window still have focus, pastes with ⌘V and restores your previous clipboard. Otherwise it shows the result with a Copy button.
+
+## Prompts
+
+`Resources/prompts.json` is the single source for commands and prompts. Edit it, then rebuild (`scripts/build.sh --install`).
+
+- `templates`: one entry per action, each with a `system` prompt and a `user` prompt. `{text}` in the user prompt is replaced with the selected text; if it's missing, the text is appended inside `<source_text>` tags.
+- `commands`: what appears in the menu and Settings. `action` picks a template, `group` places it in a section, `preferenceName` is the key for per-command model overrides, and `translationInput: true` makes mixed Persian/English selections use ⌘C for correct text order. `output` is `paste` (the default), `copy` (to the clipboard) or `show` (a result card).
+- `outputStyleRule`: appended to every system prompt.
+- `models` / `defaultModel`: the model choices shown in Settings.
+
+`scripts/build.sh --test` checks that every command points at an existing template.
+
+## Debugging
+
+```sh
+# Run a command from the terminal
+echo "some text" | OPENAI_API_KEY=… build/Nib.app/Contents/MacOS/Nib --complete workplace [--model gpt-5.6-luna]
+
+# Transcribe a recording and run a voice command with the key and settings saved in Nib
+build/Nib.app/Contents/MacOS/Nib --voice-check recording.m4a [voice-message]
+
+# Render Settings pages and indicator states to PNGs for design review
+build/Nib.app/Contents/MacOS/Nib --snapshot /tmp/nib-snapshots
+```
