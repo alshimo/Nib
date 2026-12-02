@@ -4,13 +4,39 @@ A native macOS menu-bar app for rewriting text in place. Select text anywhere, p
 
 Includes 29 commands: voice (translate, polished message, reply, edit), rewrite (natural, workplace, friendly, shorter, funnier), translate (English, casual English, Turkish, Persian, Spanish, formal Spanish), show a translation without replacing your text (English, casual English, Turkish, Persian, Spanish), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
 
-## Build and install
+## Install
 
-Requires macOS 14+ and Xcode (or the Command Line Tools).
+Requires macOS 14 (Sonoma) or later, on Apple Silicon or Intel.
+
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask alshimo/tap/nib
+```
+
+Or with the install script (no Homebrew needed):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/alshimo/Nib/main/install.sh | bash
+```
+
+Nib is free and isn't notarized by Apple. If you download `Nib.zip` from the [Releases](https://github.com/alshimo/Nib/releases) page in a browser instead, macOS will say it can't be opened; after moving it to Applications, run `xattr -dr com.apple.quarantine /Applications/Nib.app`.
+
+Update with `brew upgrade --cask nib` or by running the install script again.
+
+## Build from source
+
+Requires Xcode (or the Command Line Tools).
 
 ```sh
 scripts/build.sh --install   # build, copy to ~/Applications/Nib.app, launch
 scripts/build.sh --test      # build and run offline checks
+```
+
+To publish a release (universal build, GitHub Release, Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap)):
+
+```sh
+scripts/release.sh 0.2.0
 ```
 
 ## First run

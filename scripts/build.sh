@@ -6,14 +6,19 @@
 #   scripts/build.sh             build
 #   scripts/build.sh --test      build, then run offline checks
 #   scripts/build.sh --install   build, copy to ~/Applications, relaunch
+#   scripts/build.sh --universal build for Apple Silicon and Intel (for releases)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP=build/Nib.app
 ID=com.alshimo.nib
 
-xcrun swift build -c release --scratch-path .build
-BIN="$(xcrun swift build -c release --scratch-path .build --show-bin-path)"
+BUILD_ARGS=(-c release --scratch-path .build)
+for arg in "$@"; do
+  [[ "$arg" == --universal ]] && BUILD_ARGS+=(--arch arm64 --arch x86_64)
+done
+xcrun swift build "${BUILD_ARGS[@]}"
+BIN="$(xcrun swift build "${BUILD_ARGS[@]}" --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
