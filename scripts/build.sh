@@ -37,6 +37,15 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
+# Sparkle (auto-updates). Nib isn't sandboxed, so its XPC services aren't needed.
+FW="$APP/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$BIN/Sparkle.framework" "$FW"
+rm -rf "$FW/Versions/B/XPCServices" "$FW/XPCServices"
+codesign --force --sign - "$FW/Versions/B/Autoupdate"
+codesign --force --sign - "$FW/Versions/B/Updater.app"
+codesign --force --sign - "$FW"
+
 codesign --force --sign - --identifier "$ID" \
   --requirements "=designated => identifier \"$ID\"" "$APP"
 echo "Built $PWD/$APP"

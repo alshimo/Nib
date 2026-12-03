@@ -28,5 +28,15 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nib records your voice only while a voice command is recording, to transcribe it.</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/alshimo/Nib/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>Im21Y73nHz8osnIE3NtB7Y2T1vviFPtYjNmnW2GgMLk=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
 
         Indicator.shared.onOpenSettings = { [weak self] in self?.openSettings() }
+        AppUpdater.shared.start()
 
         // Re-register when shortcuts change; release them all while one is being recorded.
         settings.$shortcuts.combineLatest(settings.$isRecordingShortcut)
@@ -106,6 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(openSettings), key: ",", symbol: "gearshape"))
+        let update = item("Check for Updates…", #selector(checkForUpdates), symbol: "arrow.down.circle")
+        update.isEnabled = AppUpdater.shared.canCheckForUpdates
+        menu.addItem(update)
         menu.addItem(item("Quit Nib", #selector(quit), key: "q", symbol: "power"))
     }
 
@@ -121,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Let the menu finish closing so focus is back in the target app.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.runner.run(command) }
     }
+
+    @objc private func checkForUpdates() { AppUpdater.shared.checkForUpdates() }
 
     @objc private func openAccessibility() {
         TextBridge.requestTrust()

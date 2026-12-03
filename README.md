@@ -25,7 +25,7 @@ brew install --cask alshimo/tap/nib
 curl -fsSL https://raw.githubusercontent.com/alshimo/Nib/main/install.sh | bash
 ```
 
-Update by installing a newer release the same way, or with `brew upgrade --cask nib`.
+Nib updates itself: it checks once a day and shows what's new, with **Install Update**, **Remind Me Later** and **Skip This Version**. You can also choose **Check for Updates…** from the menu-bar icon, or turn automatic checks off in Settings → General. (Versions before 0.2.0 can't update themselves; install 0.2.0 or later once.)
 
 ## Build from source
 
@@ -36,11 +36,22 @@ scripts/build.sh --install   # build, copy to ~/Applications/Nib.app, launch
 scripts/build.sh --test      # build and run offline checks
 ```
 
-`scripts/package.sh` turns `build/Nib.app` into `Nib.dmg`, `Nib.pkg` and `Nib.zip`. To publish a release (universal build, all three packages on GitHub Releases, Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap)):
+## Releasing
 
 ```sh
 scripts/release.sh 0.2.0
 ```
+
+This bumps the version, builds for Apple Silicon and Intel, packages `Nib.dmg`, `Nib.pkg` and `Nib.zip` (`scripts/package.sh`), publishes them on GitHub Releases with the commit subjects since the last release as release notes, updates the Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap), and finally pushes a new `appcast.xml`, the feed installed copies check for updates.
+
+Updates use [Sparkle](https://sparkle-project.org). Every update and the feed itself are signed with an EdDSA key stored in your login Keychain (account `nib`); Nib refuses anything not signed with it. **Back the key up**: if it's lost, installed copies can't receive updates any more.
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account nib -x nib-sparkle-key.txt   # export; keep it somewhere safe, never commit it
+.build/artifacts/sparkle/Sparkle/bin/generate_keys --account nib -f nib-sparkle-key.txt   # import on another Mac
+```
+
+`scripts/test-update.sh` checks the whole update path locally: it runs the current build from a temporary folder against a signed local feed and waits for it to update itself to a fake 99.0.0.
 
 ## First run
 

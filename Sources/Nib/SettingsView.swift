@@ -77,6 +77,7 @@ struct SettingsView: View {
 
 private struct GeneralPage: View {
     @ObservedObject private var settings = SettingsStore.shared
+    @ObservedObject private var updater = AppUpdater.shared
     @State private var trusted = TextBridge.isTrusted
     private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
@@ -136,9 +137,30 @@ private struct GeneralPage: View {
             } header: {
                 Text("System")
             }
+
+            Section {
+                SettingRow(symbol: "arrow.down.circle.fill", tint: Brand.violet, title: "Automatic updates",
+                           subtitle: updateSubtitle) {
+                    Toggle("", isOn: $updater.automaticallyChecks)
+                        .toggleStyle(.switch).labelsHidden()
+                }
+                SettingRow(symbol: "info.circle.fill", tint: .gray, title: "Version \(updater.currentVersion)",
+                           subtitle: "New versions install in place and keep your settings.") {
+                    Button("Check Now") { updater.checkForUpdates() }
+                        .nibButtonStyle(prominent: false)
+                        .disabled(!updater.canCheckForUpdates)
+                }
+            } header: {
+                Text("Updates")
+            }
         }
         .formStyle(.grouped)
         .onReceive(timer) { _ in trusted = TextBridge.isTrusted }
+    }
+
+    private var updateSubtitle: String {
+        guard let date = updater.lastChecked else { return "Check for new versions once a day." }
+        return "Checks once a day. Last checked \(date.formatted(.relative(presentation: .named)))."
     }
 
     private var shortcutSummary: String {

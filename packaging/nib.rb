@@ -7,6 +7,7 @@ cask "nib" do
   desc "Rewrite, translate and dictate text in any app with AI"
   homepage "https://github.com/alshimo/Nib"
 
+  auto_updates true
   depends_on macos: ">= :sonoma"
 
   app "Nib.app"

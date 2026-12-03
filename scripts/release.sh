@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Publishes a release: universal build → Nib.dmg/.pkg/.zip on GitHub Releases → Homebrew cask.
+# Publishes a release: universal build → Nib.dmg/.pkg/.zip on GitHub Releases →
+# Homebrew cask → signed Sparkle feed (appcast.xml) so installed copies update.
 #
 #   scripts/release.sh            release the version in Resources/Info.plist
 #   scripts/release.sh 0.2.0      bump the version (and build number), commit, release
 #
-# Needs a clean, pushed main and an authenticated `gh`.
+# Needs a clean main, an authenticated `gh`, and the Sparkle signing key in your
+# Keychain (account "nib", created by generate_keys).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,11 +34,26 @@ scripts/build.sh --universal --test
 scripts/package.sh
 SHA=$(shasum -a 256 build/Nib.zip | cut -d' ' -f1)
 
+# What's new: commit subjects since the previous release.
+PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+CHANGES=$(git log --format='%s' ${PREV:+"$PREV"..}HEAD | grep -v '^Release ' || true)
+[[ -n "$CHANGES" ]] || CHANGES="Improvements and fixes."
+
+# Signed Sparkle feed for installed copies (published to main after the release).
+scripts/appcast.sh build/Nib.zip "https://github.com/$REPO/releases/download/$TAG/Nib.zip" \
+  "https://github.com/$REPO/releases/tag/$TAG" appcast.xml "$CHANGES"
+
 git push -q origin main
 git tag "$TAG"
 git push -q origin "$TAG"
 gh release create "$TAG" build/Nib.dmg build/Nib.pkg build/Nib.zip --repo "$REPO" \
   --title "Nib $VERSION" --notes "$(cat <<EOF
+## What’s new
+
+$(printf '%s\n' "$CHANGES" | sed 's/^/- /')
+
+Already using Nib 0.2.0 or later? It updates itself (or use **Check for Updates…** in the menu).
+
 ## Install
 
 - **Nib.dmg**: open it and drag Nib onto Applications.
@@ -67,5 +84,10 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__SHA256__/$SHA/" packaging/nib.rb > "$TA
 git -C "$TAPDIR" add Casks/nib.rb
 git -C "$TAPDIR" commit -q -m "nib $VERSION"
 git -C "$TAPDIR" push -q
+
+# Publish the update feed last, once the download it points to exists.
+git add appcast.xml
+git commit -q -m "Update appcast for $VERSION"
+git push -q origin main
 
 echo "Released Nib $VERSION: https://github.com/$REPO/releases/tag/$TAG"
