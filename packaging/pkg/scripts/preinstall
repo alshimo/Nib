@@ -1,0 +1,4 @@
+#!/bin/sh
+# Quit a running copy so it can be replaced.
+pkill -x Nib 2>/dev/null || true
+exit 0

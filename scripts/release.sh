@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes a release: universal build → Nib.zip on GitHub Releases → Homebrew cask.
+# Publishes a release: universal build → Nib.dmg/.pkg/.zip on GitHub Releases → Homebrew cask.
 #
 #   scripts/release.sh            release the version in Resources/Info.plist
 #   scripts/release.sh 0.2.0      bump the version (and build number), commit, release
@@ -29,30 +29,32 @@ if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
 fi
 
 scripts/build.sh --universal --test
-ZIP=build/Nib.zip
-rm -f "$ZIP"
-ditto -c -k --keepParent build/Nib.app "$ZIP"
-SHA=$(shasum -a 256 "$ZIP" | cut -d' ' -f1)
+scripts/package.sh
+SHA=$(shasum -a 256 build/Nib.zip | cut -d' ' -f1)
 
 git push -q origin main
 git tag "$TAG"
 git push -q origin "$TAG"
-gh release create "$TAG" "$ZIP" --repo "$REPO" --title "Nib $VERSION" --notes "$(cat <<EOF
-Install with Homebrew:
+gh release create "$TAG" build/Nib.dmg build/Nib.pkg build/Nib.zip --repo "$REPO" \
+  --title "Nib $VERSION" --notes "$(cat <<EOF
+## Install
+
+- **Nib.dmg**: open it and drag Nib onto Applications.
+- **Nib.pkg**: a standard installer that puts Nib in Applications and opens it.
+
+Nib is free and isn't notarized by Apple, so the first time macOS says it can't verify it.
+Click **Done**, open **System Settings → Privacy & Security**, scroll down and click
+**Open Anyway** next to the Nib message. You only do this once.
+
+Or skip that step with Homebrew or the install script:
 
 \`\`\`
 brew install --cask alshimo/tap/nib
 \`\`\`
 
-or with the install script:
-
 \`\`\`
 curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | bash
 \`\`\`
-
-Nib isn't notarized. Downloading Nib.zip in a browser marks it as quarantined and macOS
-won't open it; use one of the commands above instead, or run
-\`xattr -dr com.apple.quarantine /Applications/Nib.app\` after unzipping.
 EOF
 )"
 

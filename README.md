@@ -8,21 +8,24 @@ Includes 29 commands: voice (translate, polished message, reply, edit), rewrite 
 
 Requires macOS 14 (Sonoma) or later, on Apple Silicon or Intel.
 
-With [Homebrew](https://brew.sh):
+Download from the [latest release](https://github.com/alshimo/Nib/releases/latest):
+
+- **Nib.dmg**: open it and drag Nib onto the Applications shortcut.
+- **Nib.pkg**: a standard installer that puts Nib in Applications and opens it.
+
+Nib is free and isn't notarized by Apple, so the first time macOS says it can't verify it. Click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to the Nib message. You only do this once.
+
+Or install from Terminal, which skips that step:
 
 ```sh
 brew install --cask alshimo/tap/nib
 ```
 
-Or with the install script (no Homebrew needed):
-
 ```sh
 curl -fsSL https://raw.githubusercontent.com/alshimo/Nib/main/install.sh | bash
 ```
 
-Nib is free and isn't notarized by Apple. If you download `Nib.zip` from the [Releases](https://github.com/alshimo/Nib/releases) page in a browser instead, macOS will say it can't be opened; after moving it to Applications, run `xattr -dr com.apple.quarantine /Applications/Nib.app`.
-
-Update with `brew upgrade --cask nib` or by running the install script again.
+Update by installing a newer release the same way, or with `brew upgrade --cask nib`.
 
 ## Build from source
 
@@ -33,7 +36,7 @@ scripts/build.sh --install   # build, copy to ~/Applications/Nib.app, launch
 scripts/build.sh --test      # build and run offline checks
 ```
 
-To publish a release (universal build, GitHub Release, Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap)):
+`scripts/package.sh` turns `build/Nib.app` into `Nib.dmg`, `Nib.pkg` and `Nib.zip`. To publish a release (universal build, all three packages on GitHub Releases, Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap)):
 
 ```sh
 scripts/release.sh 0.2.0

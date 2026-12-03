@@ -7,6 +7,7 @@ enum NibMain {
     static func main() {
         if let exitCode = SelfTest.runIfRequested() { exit(exitCode) }
         if let exitCode = MainActor.assumeIsolated({ Snapshots.renderIconIfRequested() }) { exit(exitCode) }
+        if let exitCode = MainActor.assumeIsolated({ Snapshots.renderDMGBackgroundIfRequested() }) { exit(exitCode) }
 
         let app = NSApplication.shared
         let delegate = AppDelegate()

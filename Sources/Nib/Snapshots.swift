@@ -31,6 +31,25 @@ enum Snapshots {
         }
     }
 
+    /// `--render-dmg-background <dir>`: writes background.png and background@2x.png
+    /// for the disk image window (660×400 points).
+    static func renderDMGBackgroundIfRequested() -> Int32? {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--render-dmg-background"), args.count > index + 1 else { return nil }
+        let directory = URL(fileURLWithPath: args[index + 1], isDirectory: true)
+        for (scale, name) in [(1.0, "background.png"), (2.0, "background@2x.png")] {
+            let renderer = ImageRenderer(content: DMGBackground())
+            renderer.scale = scale
+            guard let image = renderer.cgImage,
+                  let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+                  (try? data.write(to: directory.appendingPathComponent(name))) != nil else {
+                FileHandle.standardError.write(Data("Couldn't render the DMG background\n".utf8))
+                return 1
+            }
+        }
+        return 0
+    }
+
     static func render(into directory: URL, settingsWindow: @escaping (SettingsPage) -> NSWindow) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var jobs: [(String, () -> NSWindow)] = SettingsPage.allCases.map { page in

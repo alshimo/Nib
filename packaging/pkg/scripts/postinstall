@@ -1,0 +1,7 @@
+#!/bin/sh
+# Launch Nib for the signed-in user (installer scripts run as root).
+user=$(stat -f %Su /dev/console)
+if [ -n "$user" ] && [ "$user" != root ]; then
+  launchctl asuser "$(id -u "$user")" sudo -u "$user" open -a "$2/Nib.app" 2>/dev/null || true
+fi
+exit 0
