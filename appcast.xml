@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Nib</title>
+    <link>https://github.com/alshimo/Nib</link>
+    <item>
+      <title>Nib 0.2.0</title>
+      <pubDate>Thu, 03 Dec 2026 00:32:03 +0000</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Add Sparkle auto-updates</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.0/Nib.zip" type="application/octet-stream" sparkle:edSignature="FJLZelI9cAwZnZKykK7UM4FU4ayVFv5Z3vQn3WoRphXBVdvqiyAwMxBdSWKjZ0st4BatkyeXpKftnd9f1O8gBg==" length="3372589"/>
+    </item>
+  </channel>
+</rss>
+<!-- sparkle-signatures:
+edSignature: ruuQ9Ds55CuEOpNTXDdgc9zDykevL1DWgHSmSj5nP+H7Zpz4D4wiub5WIq9YKOzZl6TWziW9KD7K5aACg+3LDw==
+length: 1001
+-->
