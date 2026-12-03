@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.2.1</title>
-      <pubDate>Thu, 03 Dec 2026 00:43:49 +0000</pubDate>
-      <sparkle:version>4</sparkle:version>
-      <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+      <title>Nib 0.2.2</title>
+      <pubDate>Thu, 03 Dec 2026 00:48:55 +0000</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>0.2.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.1</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Add an About page to Settings with the version, updates and links</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.1/Nib.zip" type="application/octet-stream" sparkle:edSignature="orG7KdrXnYPhe6pZqzvwTLk9opcySyadm+cDjXmrHWuJ7zILNI2UwRl1+x7Saov3bSj/HkkTQugM6ONs7W1qBA==" length="3432558"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.2</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Show Nib in the Dock while Settings is open</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.2/Nib.zip" type="application/octet-stream" sparkle:edSignature="X90SvdicLJEE7PCZ7/hFsUl8I0ltHBuDYKPX5lxrNQXekaGUzTZJltIfyZ/ITBFgwxe9rTM+efSIU7ETNDdqCA==" length="3436905"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ZFlbTBaUzV8J52iG1oBOPKBc/kjZ+Lk6NYmlMazjZU3Fy5hRYWwhxU03gowoQLyUUGDDiZJnHJ4VhS/E1qd6Dw==
-length: 1042
+edSignature: PocgFKJGiGrqx30dou8kspTXVFSEpgximXu5xzTLiY+2oEnbQbLxPf1ni/sfzlmleawm1NPqJkWnLcqgBbFxBA==
+length: 1020
 -->
