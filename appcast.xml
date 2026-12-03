@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.2.2</title>
-      <pubDate>Thu, 03 Dec 2026 00:48:55 +0000</pubDate>
-      <sparkle:version>5</sparkle:version>
-      <sparkle:shortVersionString>0.2.2</sparkle:shortVersionString>
+      <title>Nib 0.2.3</title>
+      <pubDate>Thu, 03 Dec 2026 00:53:48 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.2</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Show Nib in the Dock while Settings is open</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.2/Nib.zip" type="application/octet-stream" sparkle:edSignature="X90SvdicLJEE7PCZ7/hFsUl8I0ltHBuDYKPX5lxrNQXekaGUzTZJltIfyZ/ITBFgwxe9rTM+efSIU7ETNDdqCA==" length="3436905"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.3</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Redesign Voice vocabulary as a tag editor; keep Settings header consistent</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.3/Nib.zip" type="application/octet-stream" sparkle:edSignature="DnYzDQlsYEMDWwxMfiynNGQ9NMzVSCylo4mlUAClKBaPcMgyHvpOMCCE/gXb0uljjyLVlmXakUdrWmxDvnIMDw==" length="3549145"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: PocgFKJGiGrqx30dou8kspTXVFSEpgximXu5xzTLiY+2oEnbQbLxPf1ni/sfzlmleawm1NPqJkWnLcqgBbFxBA==
-length: 1020
+edSignature: H67xfXy/R04KH2A7ywAU+0QVjEwpFYI66y9mpIaPuTSAmCmhlm1GSbylxPgkVTWJI9vbktxiLx+SvyoGhqnYDA==
+length: 1051
 -->
