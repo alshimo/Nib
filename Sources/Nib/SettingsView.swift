@@ -41,14 +41,23 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 }
 
-struct SettingsView: View {
-    @State private var page: SettingsPage?
+/// The selected Settings page, so the app can open Settings at a given page.
+@MainActor
+final class SettingsRouter: ObservableObject {
+    @Published var page: SettingsPage?
+    init(page: SettingsPage = .general) { self.page = page }
+}
 
-    init(page: SettingsPage = .general) { _page = State(initialValue: page) }
+struct SettingsView: View {
+    @ObservedObject private var router: SettingsRouter
+    private var page: SettingsPage? { router.page }
+
+    init(page: SettingsPage = .general) { router = SettingsRouter(page: page) }
+    init(router: SettingsRouter) { self.router = router }
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPage.allCases, selection: $page) { page in
+            List(SettingsPage.allCases, selection: $router.page) { page in
                 Label {
                     Text(page.title)
                 } icon: {

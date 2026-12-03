@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var runner = CommandRunner(settings: settings)
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
+    private let settingsRouter = SettingsRouter()
+    /// The app that was in front before Settings opened; it gets focus back on close.
+    private var appBeforeSettings: NSRunningApplication?
     private var registeredHotKeys: [UInt32] = []
     private var subscriptions = Set<AnyCancellable>()
 
@@ -133,20 +136,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
-    @objc func openSettings() {
+    @objc func openSettings() { showSettings(page: nil) }
+    @objc private func openAbout() { showSettings(page: .about) }
+
+    /// While Settings is open Nib is a regular app with a Dock icon and menu bar;
+    /// closing the window returns it to the menu bar only (see settingsWillClose).
+    private func showSettings(page: SettingsPage?) {
         if settingsWindow == nil {
-            let window = makeSettingsWindow(.general)
+            let hosting = NSHostingController(rootView: SettingsView(router: settingsRouter))
+            let window = configureSettingsWindow(hosting)
             window.setFrameAutosaveName("NibSettings")
             if !window.setFrameUsingName("NibSettings") { window.center() }
+            NotificationCenter.default.addObserver(self, selector: #selector(settingsWillClose(_:)),
+                                                   name: NSWindow.willCloseNotification, object: window)
             settingsWindow = window
         }
+        if let page { settingsRouter.page = page }
+        if let front = NSWorkspace.shared.frontmostApplication, front != .current {
+            appBeforeSettings = front
+        }
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    /// A modern unified-toolbar window; SwiftUI drives its title, toolbar and sidebar.
+    @objc private func settingsWillClose(_ notification: Notification) {
+        // Drop the Dock icon and menu bar, and give focus back to the app you were in.
+        // (Not NSApp.hide: that would also hide the indicator panel.)
+        DispatchQueue.main.async { [weak self] in
+            NSApp.setActivationPolicy(.accessory)
+            if let previous = self?.appBeforeSettings, !previous.isTerminated {
+                previous.activate()
+            }
+            self?.appBeforeSettings = nil
+        }
+    }
+
     private func makeSettingsWindow(_ page: SettingsPage) -> NSWindow {
-        let hosting = NSHostingController(rootView: SettingsView(page: page))
+        configureSettingsWindow(NSHostingController(rootView: SettingsView(page: page)))
+    }
+
+    /// A modern unified-toolbar window; SwiftUI drives its title, toolbar and sidebar.
+    private func configureSettingsWindow(_ hosting: NSHostingController<SettingsView>) -> NSWindow {
         hosting.sceneBridgingOptions = [.toolbars, .title]
         let window = NSWindow(contentViewController: hosting)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -159,12 +190,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() { NSApp.terminate(nil) }
 
-    /// Accessory apps have no menu bar, but text fields still need ⌘C/⌘V/⌘A/⌘Z.
+    /// Shown in the menu bar while Settings is open; also gives text fields ⌘C/⌘V/⌘A/⌘Z.
     private func makeMainMenu() -> NSMenu {
         let main = NSMenu()
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(item("About Nib", #selector(openAbout)))
+        appMenu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("Settings…", #selector(openSettings), key: ","))
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Nib", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Nib", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
@@ -180,6 +217,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windowItem.submenu = windowMenu
+        main.addItem(windowItem)
+        NSApp.windowsMenu = windowMenu
         return main
     }
 }
