@@ -36,7 +36,7 @@ SHA=$(shasum -a 256 build/Nib.zip | cut -d' ' -f1)
 
 # What's new: commit subjects since the previous release.
 PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
-CHANGES=$(git log --format='%s' ${PREV:+"$PREV"..}HEAD | grep -v '^Release ' || true)
+CHANGES=$(git log --format='%s' ${PREV:+"$PREV"..}HEAD | grep -v -E '^(Release |Update appcast )' || true)
 [[ -n "$CHANGES" ]] || CHANGES="Improvements and fixes."
 
 # Signed Sparkle feed for installed copies (published to main after the release).

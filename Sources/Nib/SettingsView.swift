@@ -4,7 +4,7 @@ import Combine
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, ai, voice, commands, context
+    case general, ai, voice, commands, context, about
     var id: String { rawValue }
 
     var title: String {
@@ -14,6 +14,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .voice: return "Voice"
         case .commands: return "Commands"
         case .context: return "Context"
+        case .about: return "About"
         }
     }
 
@@ -24,6 +25,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .voice: return "mic.fill"
         case .commands: return "command"
         case .context: return "person.text.rectangle.fill"
+        case .about: return "info.circle.fill"
         }
     }
 
@@ -34,6 +36,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .voice: return CommandStyle.tint(for: "Voice")
         case .commands: return Brand.ink
         case .context: return Color(red: 0.98, green: 0.55, blue: 0.20)
+        case .about: return Brand.ink
         }
     }
 }
@@ -64,6 +67,7 @@ struct SettingsView: View {
                 case .voice: VoicePage()
                 case .commands: CommandsPage()
                 case .context: ContextPage()
+                case .about: AboutPage()
                 }
             }
             .navigationTitle((page ?? .general).title)
@@ -198,7 +202,7 @@ private struct Arrow: View {
 }
 
 /// A Form row with an icon tile, a title + subtitle, and a trailing control.
-private struct SettingRow<Trailing: View>: View {
+struct SettingRow<Trailing: View>: View {
     let symbol: String
     let tint: Color
     let title: String
