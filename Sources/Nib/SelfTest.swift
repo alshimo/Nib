@@ -68,6 +68,10 @@ enum SelfTest {
         check(ResultCard(text: "سلام، حالت چطوره؟ امروز کار زیادی داریم.", title: "").isRightToLeft, "Persian result is RTL")
         check(!ResultCard(text: "Hello, how are you? Lots to do today.", title: "").isRightToLeft, "English result is LTR")
 
+        // Vocabulary
+        check(Vocabulary.parse(" Rechat, CRM;crm\nSlack ,, ") == ["Rechat", "CRM", "Slack"], "vocabulary parse trims, splits, dedupes")
+        check(Vocabulary.join(["A", "B"]) == "A, B", "vocabulary join")
+
         // Voice
         let voiceCommands = catalog.commands.filter(\.isVoice)
         check(voiceCommands.count == 4, "four voice commands")

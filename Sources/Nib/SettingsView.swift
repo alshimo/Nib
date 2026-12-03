@@ -414,18 +414,14 @@ private struct VoicePage: View {
                 } label: {
                     SettingLabel(symbol: "waveform.badge.magnifyingglass", tint: .teal, title: "Transcription model")
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    SettingLabel(symbol: "character.book.closed.fill", tint: .brown, title: "Vocabulary",
-                                 subtitle: "Names and terms to spell correctly, separated by commas.")
-                    TextField("", text: $settings.voiceVocabulary, axis: .vertical)
-                        .labelsHidden()
-                        .textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lineLimit(2...4)
-                }
             } header: {
                 Text("Transcription")
+            }
+
+            Section {
+                SettingLabel(symbol: "character.book.closed.fill", tint: .brown, title: "Vocabulary",
+                             subtitle: "Words Nib should always spell your way: names, products, company terms and jargon.")
+                VocabularyEditor(text: $settings.voiceVocabulary)
             } footer: {
                 Text("The written result uses the Voice model from Commands (or your default model). Recordings stop after 5 minutes and are deleted right after transcription.")
                     .foregroundStyle(.secondary)
@@ -441,11 +437,40 @@ private struct VoicePage: View {
 private struct CommandsPage: View {
     @ObservedObject private var settings = SettingsStore.shared
     @State private var search = ""
+    @FocusState private var searchFocused: Bool
     private let catalog = PromptCatalog.shared
 
     var body: some View {
         Form {
             Section {
+                // Search lives in the page, not the toolbar, so the window chrome
+                // stays identical across Settings pages.
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search commands", text: $search)
+                        .textFieldStyle(.plain)
+                        .focused($searchFocused)
+                        .onExitCommand { search = ""; searchFocused = false }
+                    if !search.isEmpty {
+                        Button { search = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Clear search")
+                    } else {
+                        Text("⌘F").font(.system(size: 11, weight: .medium)).foregroundStyle(.tertiary)
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(searchFocused ? Brand.ink.opacity(0.6) : Color.primary.opacity(0.12)))
+                .background(
+                    Button("") { searchFocused = true }
+                        .keyboardShortcut("f", modifiers: .command)
+                        .opacity(0).allowsHitTesting(false)
+                )
                 HStack(spacing: 10) {
                     Image(systemName: "keyboard").foregroundStyle(Brand.gradient).font(.title3)
                     Text("Click a shortcut, then press the keys. **Esc** cancels, **⌫** clears. A shortcut another app already uses can’t be assigned.")
@@ -465,7 +490,6 @@ private struct CommandsPage: View {
             }
         }
         .formStyle(.grouped)
-        .searchable(text: $search, placement: .toolbar, prompt: "Search commands")
     }
 
     private var filteredGroups: [(name: String, commands: [NibCommand])] {
