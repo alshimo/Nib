@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.2.3</title>
-      <pubDate>Thu, 03 Dec 2026 00:53:48 +0000</pubDate>
-      <sparkle:version>6</sparkle:version>
-      <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
+      <title>Nib 0.2.4</title>
+      <pubDate>Fri, 04 Dec 2026 19:37:47 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.2.4</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.3</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Redesign Voice vocabulary as a tag editor; keep Settings header consistent</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.3/Nib.zip" type="application/octet-stream" sparkle:edSignature="DnYzDQlsYEMDWwxMfiynNGQ9NMzVSCylo4mlUAClKBaPcMgyHvpOMCCE/gXb0uljjyLVlmXakUdrWmxDvnIMDw==" length="3549145"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.4</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Keep line breaks and numbers in rewrites; add Corporate Rewrite; right-to-left Persian result cards</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.4/Nib.zip" type="application/octet-stream" sparkle:edSignature="M9w9zuxw7u7c0eTZYiHNt6yQO07QAvgneGB4uW8fFieaVbhLxND3DBReDIEdo4c+YlWeQ1+VXC5d4S3ym7GxDQ==" length="3543620"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: H67xfXy/R04KH2A7ywAU+0QVjEwpFYI66y9mpIaPuTSAmCmhlm1GSbylxPgkVTWJI9vbktxiLx+SvyoGhqnYDA==
-length: 1051
+edSignature: ccJauKX3byVfCqRVAPPNnuD4cZAxSpxg1WMqPftFzm5fwyI7bxdCnEpCMN0jXANwcn3JXqCIKyCrYMAzry7VCw==
+length: 1076
 -->
