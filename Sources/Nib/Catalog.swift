@@ -29,10 +29,14 @@ struct NibCommand: Codable, Identifiable, Hashable {
 struct PromptTemplate: Codable {
     let system: String
     let user: String
+    /// Rewrites and translations: keep a multi-line selection on the same lines.
+    var keepLineBreaks: Bool? = nil
 }
 
 struct PromptCatalog: Codable {
     let outputStyleRule: String
+    /// Added for `keepLineBreaks` templates when the text spans several lines; `{lines}` is the count.
+    var lineBreakRule: String? = nil
     let defaultModel: String
     let models: [String]
     let commands: [NibCommand]
@@ -52,6 +56,13 @@ struct PromptCatalog: Codable {
     }()
 
     func command(id: String) -> NibCommand? { commands.first { $0.id == id } }
+
+    /// The rules that end the system prompt for this template and source text.
+    func styleRule(for template: PromptTemplate, text: String) -> String {
+        let lines = text.components(separatedBy: .newlines).count
+        guard template.keepLineBreaks == true, lines > 1, let rule = lineBreakRule else { return outputStyleRule }
+        return rule.replacingOccurrences(of: "{lines}", with: String(lines)) + "\n\n" + outputStyleRule
+    }
 
     var groups: [(name: String, commands: [NibCommand])] {
         var order: [String] = []

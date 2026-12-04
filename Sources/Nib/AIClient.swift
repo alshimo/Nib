@@ -97,7 +97,7 @@ enum AIClient {
         var body = completionParameters(model: route.model, temperature: settings.temperature,
                                         maxTokens: maxTokens ?? settings.maxTokens)
         body["model"] = route.model
-        body["messages"] = buildMessages(template: template, styleRule: catalog.outputStyleRule,
+        body["messages"] = buildMessages(template: template, styleRule: catalog.styleRule(for: template, text: text),
                                          text: text, additionalContext: settings.additionalContext)
 
         var request = URLRequest(url: route.url, timeoutInterval: timeout)

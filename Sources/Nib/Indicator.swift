@@ -29,9 +29,25 @@ struct ResultCard: Equatable {
     /// Offer "Paste", which replaces the selection in the app the command ran in.
     var canPaste = false
     /// Right-to-left result (Persian), so it reads naturally.
-    var isRightToLeft: Bool {
-        text.unicodeScalars.lazy.filter { CharacterSet.letters.contains($0) }.prefix(40)
-            .filter { (0x0590...0x08FF).contains($0.value) || (0xFB1D...0xFEFC).contains($0.value) }.count > 10
+    /// True when at least a quarter of the letters are Persian/Arabic/Hebrew, so mixed text
+    /// with English names, @mentions and product terms still counts.
+    var isRightToLeft: Bool { Self.isRightToLeft(text) }
+
+    static func isRightToLeft(_ text: String) -> Bool {
+        var rtl = 0, letters = 0
+        for scalar in text.unicodeScalars where CharacterSet.letters.contains(scalar) {
+            letters += 1
+            if (0x0590...0x08FF).contains(scalar.value) || (0xFB1D...0xFEFC).contains(scalar.value) { rtl += 1 }
+        }
+        return rtl >= 2 && rtl * 4 >= letters
+    }
+
+    /// The text as displayed. Each paragraph's direction comes from its first strong letter, so a
+    /// Persian line starting with "@here" or an English name would lay out left to right. A leading
+    /// right-to-left mark on every line makes the whole paragraph right to left.
+    var displayText: String {
+        guard isRightToLeft else { return text }
+        return text.components(separatedBy: "\n").map { "\u{200F}" + $0 }.joined(separator: "\n")
     }
 }
 
@@ -292,7 +308,7 @@ struct IndicatorView: View {
                     .buttonStyle(.plain)
                 }
                 ScrollView {
-                    Text(card.text)
+                    Text(card.displayText)
                         .font(.system(size: 13.5))
                         .lineSpacing(2)
                         .textSelection(.enabled)

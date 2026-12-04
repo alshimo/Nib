@@ -34,6 +34,17 @@ enum SelfTest {
         check(messages[0]["content"]!.hasSuffix(catalog.outputStyleRule), "style rule ends system prompt")
         check(messages[1]["content"]!.contains("<source_text>\nhello {text} world\n</source_text>"), "source wrapped once")
 
+        let multiline = catalog.styleRule(for: template, text: "first line\nsecond line\n\nfourth")
+        check(multiline.contains("written on 4 lines") && multiline.hasSuffix(catalog.outputStyleRule), "multi-line rewrite keeps line breaks")
+        check(catalog.styleRule(for: template, text: "one line") == catalog.outputStyleRule, "single line gets no line rule")
+        check(catalog.outputStyleRule.contains("digits stay digits"), "numbers stay as written")
+        check(catalog.command(id: "corporate").map { $0.group == "Rewrite" && catalog.templates[$0.action]?.keepLineBreaks == true } == true,
+              "corporate rewrite in Rewrite group")
+        let summary = catalog.templates[catalog.command(id: "summarize")!.action]!
+        check(catalog.styleRule(for: summary, text: "a\nb") == catalog.outputStyleRule, "summaries may reflow lines")
+        check(["rewrite", "workplace", "corporate", "friendly", "shorten", "humor", "translate-en", "translate-fa", "show-fa"].allSatisfy {
+            catalog.templates[catalog.command(id: $0)!.action]?.keepLineBreaks == true }, "rewrites and translations keep lines")
+
         let gpt56 = AIClient.completionParameters(model: "gpt-5.6-luna", temperature: 0.3, maxTokens: 1_000)
         check(gpt56["max_completion_tokens"] as? Int == 1_000 && gpt56["reasoning_effort"] as? String == "none",
               "gpt-5.6 uses max_completion_tokens + no reasoning")
@@ -67,6 +78,10 @@ enum SelfTest {
               "show commands reuse translation templates")
         check(ResultCard(text: "سلام، حالت چطوره؟ امروز کار زیادی داریم.", title: "").isRightToLeft, "Persian result is RTL")
         check(!ResultCard(text: "Hello, how are you? Lots to do today.", title: "").isRightToLeft, "English result is LTR")
+        let mixed = ResultCard(text: "@here خب، First Weber برای Xpressdocs کاملاً جدید است.\nآیا می‌توانیم یک XPD agent تهیه کنیم؟", title: "")
+        check(mixed.isRightToLeft, "Persian with English names and @mentions is RTL")
+        check(mixed.displayText.components(separatedBy: "\n").allSatisfy { $0.hasPrefix("\u{200F}") }, "every RTL line starts right to left")
+        check(!ResultCard(text: "Please send the contract to Ali (علی) today.", title: "").isRightToLeft, "English with one Persian word is LTR")
 
         // Vocabulary
         check(Vocabulary.parse(" Rechat, CRM;crm\nSlack ,, ") == ["Rechat", "CRM", "Slack"], "vocabulary parse trims, splits, dedupes")
@@ -151,8 +166,11 @@ enum SelfTest {
         }
         let env = ProcessInfo.processInfo.environment
         let model = args.firstIndex(of: "--model").flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
+        // Without keys in the environment, use the ones saved in Nib.
+        let saved = (env["OPENAI_API_KEY"] ?? env["OPENROUTER_API_KEY"]) == nil ? SettingsStore.shared.requestSettings() : nil
         let settings = AIRequestSettings(
-            openAIKey: env["OPENAI_API_KEY"] ?? "", openRouterKey: env["OPENROUTER_API_KEY"] ?? "",
+            openAIKey: env["OPENAI_API_KEY"] ?? saved?.openAIKey ?? "",
+            openRouterKey: env["OPENROUTER_API_KEY"] ?? saved?.openRouterKey ?? "",
             defaultModel: model ?? PromptCatalog.shared.defaultModel, modelOverrides: [:],
             temperature: 0.3, maxTokens: 1_000, additionalContext: "")
         let input = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)?

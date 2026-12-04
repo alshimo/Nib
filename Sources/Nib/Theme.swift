@@ -21,6 +21,7 @@ enum CommandStyle {
     private static let symbols: [String: String] = [
         "rewrite": "pencil.line",
         "workplace": "briefcase.fill",
+        "corporate": "building.2.fill",
         "friendly": "face.smiling.inverse",
         "shorten": "scissors",
         "humor": "theatermasks.fill",

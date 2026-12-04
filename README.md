@@ -2,7 +2,7 @@
 
 A native macOS menu-bar app for rewriting text in place. Select text anywhere, press a shortcut, and Nib replaces the selection with the result. While it works, a small glass indicator floats next to the selection and your app keeps focus.
 
-Includes 29 commands: voice (translate, polished message, reply, edit), rewrite (natural, workplace, friendly, shorter, funnier), translate (English, casual English, Turkish, Persian, Spanish, formal Spanish), show a translation without replacing your text (English, casual English, Turkish, Persian, Spanish), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
+Includes 30 commands: voice (translate, polished message, reply, edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate (English, casual English, Turkish, Persian, Spanish, formal Spanish), show a translation without replacing your text (English, casual English, Turkish, Persian, Spanish), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
 
 ## Install
 
