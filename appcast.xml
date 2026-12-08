@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.5.0</title>
-      <pubDate>Tue, 08 Dec 2026 16:19:50 +0000</pubDate>
-      <sparkle:version>11</sparkle:version>
-      <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+      <title>Nib 0.5.1</title>
+      <pubDate>Tue, 08 Dec 2026 20:15:04 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>0.5.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.5.0</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Nib's free service: works without an API key, with your own keys for everything</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.5.0/Nib.zip" type="application/octet-stream" sparkle:edSignature="HwJEOgXrA7AvMDkhe4ZXoFiJ656V4c4VTdqStJ9bbg/4ZHqk7vAfDd1ENpu5JfpkqVenwxruCA2Q5qaL+T7NDA==" length="4004545"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.5.1</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Quiet sound effects when a command finishes or fails, with a switch in General</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.5.1/Nib.zip" type="application/octet-stream" sparkle:edSignature="Y0Wk5impmWlz1YHqodVTp7aDxXafLUu10XErO5gFytEGyqQhipp3DXvNMKi8aYPUO0il38ZjdkobK3AcKZ0ZAQ==" length="4014938"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ZsH2ViojuwtFSeZG9UHyxz3ooMBb4Pv+cNyMFrIKK/J4KthlXNgr8pa8XlHLmn1QorfLGoXrpyxN71E+xF4PDw==
-length: 1057
+edSignature: TZiu2RRzPBkNHxlKi1CPV1Zu4N32NDm+yAyxYwJFmBEvB/voqwy7FcLLDcer8TeLvl5dVLH4KtpQmWPXPM51Bg==
+length: 1056
 -->
