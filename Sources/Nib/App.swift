@@ -184,7 +184,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.toolbarStyle = .unified
         window.titlebarSeparatorStyle = .automatic
         window.isReleasedWhenClosed = false
-        window.setContentSize(NSSize(width: 820, height: 640))
+        // NIB_SNAPSHOT_HEIGHT lets --snapshot capture pages that scroll.
+        let height = ProcessInfo.processInfo.environment["NIB_SNAPSHOT_HEIGHT"].flatMap(Double.init) ?? 640
+        window.setContentSize(NSSize(width: 820, height: height))
         return window
     }
 

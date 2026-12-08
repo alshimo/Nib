@@ -154,7 +154,7 @@ struct LanguagesEditor: View {
         HStack(spacing: 8) {
             Text(languages.isEmpty
                  ? "Translation commands appear in the menu and in Commands once you add a language."
-                 : "\(languages.count) language\(languages.count == 1 ? "" : "s") · each has a Translate to and a Show in command")
+                 : "\(languages.count) language\(languages.count == 1 ? "" : "s") · each has Translate to, Show in and Voice → commands")
                 .foregroundStyle(.secondary)
             Spacer()
             if languages != Language.defaults {

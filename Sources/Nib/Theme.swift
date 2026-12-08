@@ -25,7 +25,6 @@ enum CommandStyle {
         "friendly": "face.smiling.inverse",
         "shorten": "scissors",
         "humor": "theatermasks.fill",
-        "voice-translate": "mic.fill",
         "voice-message": "text.bubble.fill",
         "voice-reply": "arrowshape.turn.up.left.fill",
         "voice-edit": "waveform",
@@ -56,6 +55,7 @@ enum CommandStyle {
 
     static func symbol(for id: String) -> String {
         if let symbol = symbols[id] { return symbol }
+        if id.hasPrefix("voice-translate-") { return "mic.fill" }
         for prefix in ["translate-", "show-"] where id.hasPrefix(prefix) {
             return languageSymbols[String(id.dropFirst(prefix.count))] ?? "globe"
         }

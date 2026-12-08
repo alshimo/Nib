@@ -183,6 +183,11 @@ final class CommandRunner {
                 let transcript = try await AIClient.transcribe(fileURL: url, settings: transcription)
                 try Task.checkCancellation()
                 await MainActor.run { self.indicator.show(.working(command.processingMessage)) }
+                if command.action == "voiceTranslate" {
+                    return try await AIClient.runVoiceTranslation(
+                        command: command, transcript: transcript, selectedText: recording.selectedText,
+                        settings: requestSettings)
+                }
                 return try await AIClient.run(
                     command: command,
                     text: AIClient.voiceInput(transcript: transcript, selectedText: recording.selectedText),

@@ -83,6 +83,7 @@ struct SettingsView: View {
                 case .about: AboutPage()
                 }
             }
+            .environmentObject(router)
             .navigationTitle((page ?? .general).title)
             .background(WindowTitle(title: "Nib · \((page ?? .general).title)"))
         }
@@ -95,6 +96,7 @@ struct SettingsView: View {
 private struct GeneralPage: View {
     @ObservedObject private var settings = SettingsStore.shared
     @ObservedObject private var updater = AppUpdater.shared
+    @EnvironmentObject private var router: SettingsRouter
     @State private var trusted = TextBridge.isTrusted
     private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
 
@@ -128,6 +130,51 @@ private struct GeneralPage: View {
                     Step(symbol: "sparkles", title: "It’s rewritten", detail: "right where it was")
                 }
                 .padding(.vertical, 4)
+            }
+
+            Section {
+                ChecklistRow(done: settings.requestSettings().hasAnyKey, title: "Add an API key",
+                             detail: "Nib runs on your own OpenAI or OpenRouter account; you pay them directly, usually a fraction of a cent per command.",
+                             action: "AI Models") { router.page = .ai }
+                ChecklistRow(done: trusted, title: "Allow Accessibility",
+                             detail: "So Nib can read what you selected and paste the result back.",
+                             action: "Allow…") {
+                    TextBridge.requestTrust()
+                    NSWorkspace.shared.open(URL(string:
+                        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+                }
+                ChecklistRow(done: !settings.shortcuts.isEmpty, title: "Give commands shortcuts",
+                             detail: "Every command is also in the menu bar menu; a shortcut makes it one keypress.",
+                             action: "Commands") { router.page = .commands }
+                ChecklistRow(done: nil, title: "Use it anywhere",
+                             detail: "Select text in Slack, Mail, a browser, anywhere, and press a shortcut. Voice: press, speak, press again. Show commands open a card instead of replacing your text.",
+                             action: nil) {}
+            } header: {
+                Text("Getting started")
+            }
+
+            Section {
+                HStack(alignment: .top, spacing: 12) {
+                    IconTile(symbol: "lock.shield.fill", tint: .green, size: 28)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Nothing is logged, and nothing goes through a Nib server.")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("Your text and voice go straight from this Mac to the provider you chose, OpenAI or OpenRouter, using your own API key. Nib has no server, account, analytics or crash reporting, so no one, including Nib’s developer, can see what you select, say or type. Your keys stay in your macOS Keychain, usage counts stay in this app, and voice recordings are deleted right after transcription. Nib’s only other connection is to GitHub, to check for updates.")
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 12) {
+                            Link("OpenAI data policy", destination: URL(string: "https://platform.openai.com/docs/guides/your-data")!)
+                            Link("OpenRouter privacy", destination: URL(string: "https://openrouter.ai/docs/features/privacy-and-logging")!)
+                            Link("Source code", destination: URL(string: "https://github.com/alshimo/Nib")!)
+                        }
+                        .font(.system(size: 11.5))
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Privacy")
+            } footer: {
+                FormFooter("What the provider does with requests is governed by its own policy; OpenAI and OpenRouter both offer no-training settings.")
             }
 
             Section {
@@ -186,6 +233,35 @@ private struct GeneralPage: View {
     }
 }
 
+/// A getting-started item: a check mark once done, otherwise a button to the place that does it.
+private struct ChecklistRow: View {
+    /// nil for a tip that has no done state.
+    let done: Bool?
+    let title: String
+    let detail: String
+    let action: String?
+    let perform: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: done == true ? "checkmark.circle.fill" : (done == false ? "circle" : "lightbulb.fill"))
+                .font(.system(size: 18))
+                .foregroundStyle(done == true ? Color.green : (done == false ? Color.secondary : Brand.amber))
+                .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 12)
+            if let action, done != true {
+                Button(action, action: perform).nibButtonStyle(prominent: false)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
 private struct Step: View {
     let symbol: String
     let title: String
@@ -211,6 +287,18 @@ private struct Arrow: View {
             .font(.system(size: 11, weight: .bold))
             .foregroundStyle(.tertiary)
             .padding(.bottom, 30)
+    }
+}
+
+/// Section footer text, read left to right (grouped Forms right-align footers by default).
+struct FormFooter: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -250,14 +338,23 @@ private struct AIPage: View {
                 ProviderRow(name: "OpenAI", symbol: "circle.hexagongrid.fill", tint: .black,
                             prompt: "sk-…", key: $settings.openAIKey,
                             link: URL(string: "https://platform.openai.com/api-keys")!)
+                KeyGuide(provider: "OpenAI", note: "Needed for voice. GPT models use it directly.", steps: [
+                    ("Create an account", "platform.openai.com is separate from a ChatGPT subscription", "https://platform.openai.com/signup"),
+                    ("Add credit", "Billing → Add to credit balance; $5 lasts a long time", "https://platform.openai.com/settings/organization/billing/overview"),
+                    ("Create a key", "API keys → Create new secret key, then paste it above", "https://platform.openai.com/api-keys"),
+                ])
                 ProviderRow(name: "OpenRouter", symbol: "arrow.triangle.branch", tint: Brand.ink,
                             prompt: "sk-or-…", key: $settings.openRouterKey,
                             link: URL(string: "https://openrouter.ai/keys")!)
+                KeyGuide(provider: "OpenRouter", note: "One key for Claude, Gemini, DeepSeek, GPT and free models.", steps: [
+                    ("Sign in", "openrouter.ai, with Google, GitHub or email", "https://openrouter.ai/"),
+                    ("Add credits", "Credits → Add credits; free models work without any", "https://openrouter.ai/credits"),
+                    ("Create a key", "Keys → Create key, then paste it above", "https://openrouter.ai/keys"),
+                ])
             } header: {
                 Text("Providers")
             } footer: {
-                Text("Keys are stored in your Keychain. GPT models use your OpenAI key when it’s set; every other model goes through OpenRouter.")
-                    .foregroundStyle(.secondary)
+                FormFooter("Keys are stored in your Keychain and sent only to the provider that issued them. GPT models use your OpenAI key when it’s set; every other model goes through OpenRouter. Both are pay as you go: a typical rewrite costs well under a cent.")
             }
 
             Section("Default model") {
@@ -297,6 +394,14 @@ private struct AIPage: View {
                     Stepper("", value: $settings.maxTokens, in: 100...16_000, step: 100).labelsHidden()
                 }
             }
+
+            Section {
+                SettingLabel(symbol: "chart.bar.fill", tint: .orange, title: "Usage",
+                             subtitle: "What Nib has used on this Mac, by model. Your provider’s dashboard has the exact bill.")
+                UsageView()
+            } header: {
+                Text("Usage")
+            }
         }
         .formStyle(.grouped)
     }
@@ -320,6 +425,51 @@ private struct SettingLabel: View {
                 if let subtitle { Text(subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary) }
             }
         }
+    }
+}
+
+/// Three short steps to get a key, each a link.
+private struct KeyGuide: View {
+    let provider: String
+    let note: String
+    let steps: [(title: String, detail: String, url: String)]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Color.clear.frame(width: 28, height: 1)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("How to get \(provider == "OpenAI" ? "an" : "a") \(provider) key · \(note)")
+                    .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        Link(destination: URL(string: step.url)!) {
+                            HStack(alignment: .top, spacing: 6) {
+                                Text("\(index + 1)")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .frame(width: 16, height: 16)
+                                    .background(Circle().fill(Brand.ink.opacity(0.15)))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    HStack(spacing: 3) {
+                                        Text(step.title).font(.system(size: 11.5, weight: .medium))
+                                        Image(systemName: "arrow.up.right").font(.system(size: 8, weight: .bold))
+                                    }
+                                    Text(step.detail).font(.system(size: 10.5)).foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color.primary.opacity(0.04)))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.primary)
+                    }
+                }
+            }
+        }
+        .padding(.bottom, 4)
     }
 }
 
@@ -427,8 +577,7 @@ private struct VoicePage: View {
                              subtitle: "Words Nib should always spell your way: names, products, company terms and jargon.")
                 VocabularyEditor(text: $settings.voiceVocabulary)
             } footer: {
-                Text("The written result uses the Voice model from Commands (or your default model). Recordings stop after 5 minutes and are deleted right after transcription.")
-                    .foregroundStyle(.secondary)
+                FormFooter("The written result uses the Voice model from Commands (or your default model). Recordings stop after 5 minutes and are deleted right after transcription.")
             }
         }
         .formStyle(.grouped)
@@ -447,7 +596,7 @@ private struct LanguagesPage: View {
                 HStack(spacing: 0) {
                     Step(symbol: "plus.circle", title: "Add a language", detail: "any language, or your own name for one")
                     Arrow()
-                    Step(symbol: "translate", title: "Commands appear", detail: "Translate to · Show in")
+                    Step(symbol: "translate", title: "Commands appear", detail: "Translate to · Show in · Voice →")
                     Arrow()
                     Step(symbol: "command", title: "Give them shortcuts", detail: "in Commands")
                 }
@@ -456,17 +605,19 @@ private struct LanguagesPage: View {
 
             Section {
                 SettingLabel(symbol: "globe", tint: CommandStyle.tint(for: "Translate"), title: "Translation languages",
-                             subtitle: "Each one adds “Translate to” (replaces your text) and “Show in” (a card next to it).")
+                             subtitle: "Each one adds “Translate to” (replaces your text), “Show in” (a card next to it) and “Voice →” (speak, it’s typed in that language).")
                 LanguagesEditor(languages: $settings.languages)
             } header: {
                 Text("Languages")
             } footer: {
-                Text("Casual English and formal Spanish stay available while English and Spanish are listed. Removing a language removes its commands and their shortcuts. Spoken language for voice is set in Voice.")
-                    .foregroundStyle(.secondary)
+                FormFooter("Casual English and formal Spanish stay available while English and Spanish are listed. Removing a language removes its commands and their shortcuts. Spoken language for voice is set in Voice.")
             }
 
             Section {
-                ForEach(settings.groups.filter { $0.name == "Translate" || $0.name == "Show" }, id: \.name) { group in
+                ForEach(settings.groups.compactMap { group -> (name: String, commands: [NibCommand])? in
+                    let own = group.commands.filter { $0.language != nil }
+                    return own.isEmpty ? nil : (group.name, own)
+                }, id: \.name) { group in
                     HStack(alignment: .top, spacing: 12) {
                         IconTile(symbol: CommandStyle.symbol(forGroup: group.name),
                                  tint: CommandStyle.tint(for: group.name), size: 28)
@@ -649,12 +800,10 @@ private struct ContextPage: View {
             } header: {
                 Text("About you")
             } footer: {
-                HStack {
-                    Text("Sent with every request to help with tone, names and terminology. Don’t put secrets here.")
-                    Spacer()
-                    Text("\(settings.additionalContext.count) characters").monospacedDigit()
+                HStack(alignment: .top) {
+                    FormFooter("Sent with every request to help with tone, names and terminology. Don’t put secrets here.")
+                    Text("\(settings.additionalContext.count) characters").monospacedDigit().foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

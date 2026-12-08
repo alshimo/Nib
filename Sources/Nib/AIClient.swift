@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// Everything a request needs, captured once so settings edits mid-request don't matter.
@@ -90,8 +91,19 @@ enum AIClient {
 
     static func makeRequest(command: NibCommand, text: String, settings: AIRequestSettings,
                             maxTokens: Int? = nil, catalog: PromptCatalog = .shared) throws -> URLRequest {
-        guard let template = catalog.template(for: command) else {
+        try prepare(command: command, text: text, settings: settings, maxTokens: maxTokens, catalog: catalog).request
+    }
+
+    /// - Parameter extraInstruction: appended to the user message (used when retrying a short translation).
+    static func prepare(command: NibCommand, text: String, settings: AIRequestSettings,
+                        maxTokens: Int? = nil, extraInstruction: String? = nil,
+                        catalog: PromptCatalog = .shared) throws -> (request: URLRequest, route: Route) {
+        guard var template = catalog.template(for: command) else {
             throw AIError("Unknown action: \(command.action)")
+        }
+        if let extraInstruction {
+            template = PromptTemplate(system: template.system, user: template.user + "\n\n" + extraInstruction,
+                                      keepLineBreaks: template.keepLineBreaks)
         }
         let route = try route(model: settings.model(for: command), settings: settings)
         var body = completionParameters(model: route.model, temperature: settings.temperature,
@@ -106,18 +118,40 @@ enum AIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if route.provider == "OpenRouter" { request.setValue("Nib", forHTTPHeaderField: "X-Title") }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        return request
+        return (request, route)
     }
 
     /// - Parameters:
     ///   - maxTokens: overrides the configured limit (voice output can be long).
     ///   - requireComplete: fail instead of returning output cut off by the token limit.
     static func run(command: NibCommand, text: String, settings: AIRequestSettings,
-                    maxTokens: Int? = nil, requireComplete: Bool = false) async throws -> String {
-        let request = try makeRequest(command: command, text: text, settings: settings, maxTokens: maxTokens)
-        let provider = request.url?.host?.contains("openrouter") == true ? "OpenRouter" : "OpenAI"
-        let (data, response) = try await send(request, provider: provider)
-        return try parse(data: data, response: response, provider: provider, requireComplete: requireComplete)
+                    maxTokens: Int? = nil, requireComplete: Bool = false, extraInstruction: String? = nil) async throws -> String {
+        let (request, route) = try prepare(command: command, text: text, settings: settings, maxTokens: maxTokens,
+                                           extraInstruction: extraInstruction)
+        let (data, response) = try await send(request, provider: route.provider)
+        let output = try parse(data: data, response: response, provider: route.provider, requireComplete: requireComplete)
+        if let usage = usage(from: data, route: route) {
+            await MainActor.run {
+                UsageLedger.shared.record(model: route.model, inputTokens: usage.input,
+                                          outputTokens: usage.output, cost: usage.cost)
+            }
+        }
+        return output
+    }
+
+    /// Token counts from a completion, with the cost OpenRouter reports or an estimate for OpenAI.
+    static func usage(from data: Data, route: Route, catalog: PromptCatalog = .shared) -> (input: Int, output: Int, cost: Double?)? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let usage = json["usage"] as? [String: Any] else { return nil }
+        let input = usage["prompt_tokens"] as? Int ?? 0
+        let output = usage["completion_tokens"] as? Int ?? 0
+        let cost: Double?
+        if route.provider == "OpenRouter" {
+            cost = (usage["cost"] as? NSNumber)?.doubleValue
+        } else {
+            cost = catalog.estimatedCost(model: route.model, inputTokens: input, outputTokens: output)
+        }
+        return (input, output, cost)
     }
 
     private static func send(_ request: URLRequest, provider: String) async throws -> (Data, URLResponse) {
@@ -191,6 +225,34 @@ extension AIClient {
         return String(data: data, encoding: .utf8) ?? transcript
     }
 
+    /// Voice translations must cover the whole transcript. Models sometimes summarize long speech;
+    /// a translation with far fewer words than the transcript is treated as cut short.
+    static func wordCount(_ text: String) -> Int {
+        text.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+    }
+
+    static func looksShortened(transcript: String, output: String) -> Bool {
+        let source = wordCount(transcript)
+        guard source >= 12 else { return false }
+        return Double(wordCount(output)) < Double(source) * 0.6
+    }
+
+    /// Runs a voice translation and, if the result looks shortened, asks once more for the full text,
+    /// keeping whichever answer is longer.
+    static func runVoiceTranslation(command: NibCommand, transcript: String, selectedText: String?,
+                                    settings: AIRequestSettings) async throws -> String {
+        let input = voiceInput(transcript: transcript, selectedText: selectedText)
+        let maxTokens = voiceMaxTokens(transcript: transcript, configured: settings.maxTokens)
+        let first = try await run(command: command, text: input, settings: settings, maxTokens: maxTokens, requireComplete: true)
+        guard looksShortened(transcript: transcript, output: first) else { return first }
+        try Task.checkCancellation()
+        let note = "Your previous answer had \(wordCount(first)) words for a transcript of \(wordCount(transcript)) words, "
+            + "so it left things out. Translate the complete transcript again, sentence by sentence, keeping everything."
+        let second = try await run(command: command, text: input, settings: settings, maxTokens: maxTokens,
+                                   requireComplete: true, extraInstruction: note)
+        return wordCount(second) > wordCount(first) ? second : first
+    }
+
     /// Voice output can be much longer than a typical rewrite.
     static func voiceMaxTokens(transcript: String, configured: Int) -> Int {
         max(configured, min(12_000, transcript.count / 2 + 2_048))
@@ -238,6 +300,20 @@ extension AIClient {
         }
         let text = (json?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !text.isEmpty else { throw AIError("No speech was recognized. Try again, a bit closer to the mic.") }
+        let seconds = audioSeconds(fileURL)
+        let cost = transcriptionCost(model: settings.model, seconds: seconds)
+        await MainActor.run { UsageLedger.shared.recordTranscription(model: settings.model, seconds: seconds, cost: cost) }
         return text
+    }
+
+    static func audioSeconds(_ url: URL) -> Double {
+        guard let file = try? AVAudioFile(forReading: url), file.processingFormat.sampleRate > 0 else { return 0 }
+        return Double(file.length) / file.processingFormat.sampleRate
+    }
+
+    /// Estimated from the per-minute price table, or nil when the model isn't listed.
+    static func transcriptionCost(model: String, seconds: Double, catalog: PromptCatalog = .shared) -> Double? {
+        guard let perMinute = catalog.transcriptionPricingPerMinute?[model] else { return nil }
+        return perMinute * seconds / 60
     }
 }

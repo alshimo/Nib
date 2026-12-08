@@ -135,8 +135,12 @@ final class SettingsStore: ObservableObject {
         voiceVocabulary = defaults.string(forKey: Key.voiceVocabulary)
             ?? "Rechat, CRM, API, Slack, GitLab, backend, frontend, PostgreSQL, OAuth, SSO"
         transcriptionModel = defaults.string(forKey: Key.transcriptionModel) ?? "gpt-4o-transcribe"
-        let savedShortcuts = defaults.data(forKey: Key.shortcuts)
+        var savedShortcuts = defaults.data(forKey: Key.shortcuts)
             .flatMap { try? JSONDecoder().decode([String: Shortcut].self, from: $0) } ?? [:]
+        // "Voice → English" used to be the fixed voice-translate command.
+        if let old = savedShortcuts.removeValue(forKey: "voice-translate"), savedShortcuts["voice-translate-en"] == nil {
+            savedShortcuts["voice-translate-en"] = old
+        }
         shortcuts = savedShortcuts
         languages = defaults.data(forKey: Key.languages)
             .flatMap { try? JSONDecoder().decode([Language].self, from: $0) }
@@ -151,7 +155,7 @@ final class SettingsStore: ObservableObject {
             seed.append(spoken)
         }
         for id in shortcuts.keys.sorted() {
-            for prefix in ["translate-", "show-"] where id.hasPrefix(prefix) {
+            for prefix in ["voice-translate-", "translate-", "show-"] where id.hasPrefix(prefix) {
                 let code = String(id.dropFirst(prefix.count))
                 if !seed.contains(where: { $0.code == code }), let language = Language.known(code: code) {
                     seed.append(language)

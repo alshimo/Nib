@@ -38,12 +38,21 @@ struct PromptTemplate: Codable {
     var keepLineBreaks: Bool? = nil
 }
 
+struct ModelPrice: Codable {
+    let input: Double
+    let output: Double
+}
+
 struct PromptCatalog: Codable {
     let outputStyleRule: String
     /// Added for `keepLineBreaks` templates when the text spans several lines; `{lines}` is the count.
     var lineBreakRule: String? = nil
     let defaultModel: String
     let models: [String]
+    /// USD per 1M tokens, for estimating direct OpenAI spend (OpenRouter reports exact cost).
+    var pricing: [String: ModelPrice]? = nil
+    /// USD per minute of audio, by transcription model.
+    var transcriptionPricingPerMinute: [String: Double]? = nil
     /// Fixed commands. Translation commands come from `languageCommands` instead.
     let commands: [NibCommand]
     /// Command templates instantiated once per language in the user's list. `{code}`, `{Code}`
@@ -106,6 +115,12 @@ struct PromptCatalog: Codable {
             byGroup[command.group, default: []].append(command)
         }
         return order.map { ($0, byGroup[$0] ?? []) }
+    }
+
+    /// Estimated cost of a direct OpenAI request, or nil when the model isn't in the price table.
+    func estimatedCost(model: String, inputTokens: Int, outputTokens: Int) -> Double? {
+        guard let price = pricing?[model] else { return nil }
+        return (Double(inputTokens) * price.input + Double(outputTokens) * price.output) / 1_000_000
     }
 
     /// The rules that end the system prompt for this template and source text.

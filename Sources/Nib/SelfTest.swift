@@ -118,11 +118,24 @@ enum SelfTest {
 
         // Voice
         let voiceCommands = commands.filter(\.isVoice)
-        check(voiceCommands.count == 4, "four voice commands")
+        check(voiceCommands.map(\.id) == ["voice-translate-en", "voice-translate-es", "voice-translate-fa", "voice-message", "voice-reply", "voice-edit"],
+              "a Voice → command per language, then message, reply, edit")
+        let voiceEs = command("voice-translate-es")!
+        check(voiceEs.title == "Voice → Spanish" && voiceEs.isVoice && !voiceEs.needsSelection && voiceEs.preferenceName == "voice",
+              "generated voice translation command")
+        check(catalog.template(for: voiceEs)!.system.contains("fluent Spanish") && catalog.template(for: command("voice-translate-fa")!)!.system.contains("RTL/LTR"),
+              "voice translation prompt names the language and adds its notes")
+        let longTranscript = Array(repeating: "word", count: 40).joined(separator: " ")
+        check(AIClient.looksShortened(transcript: longTranscript, output: Array(repeating: "w", count: 15).joined(separator: " "))
+              && !AIClient.looksShortened(transcript: longTranscript, output: Array(repeating: "w", count: 30).joined(separator: " "))
+              && !AIClient.looksShortened(transcript: "short one", output: "x"), "shortened voice translation detected by word count")
+        let retried = try? AIClient.prepare(command: voiceEs, text: "{}", settings: settings, extraInstruction: "Keep everything.").request
+        check(retried.flatMap { String(data: $0.httpBody ?? Data(), encoding: .utf8) }?.contains("Keep everything.") == true,
+              "retry instruction reaches the request")
         check(command("voice-reply")?.copiesResult == true
               && command("voice-reply")?.needsSelection == true, "voice reply copies and needs a selection")
-        check(command("voice-translate")?.copiesResult == false
-              && command("voice-translate")?.needsSelection == false, "voice translate pastes, no selection")
+        check(command("voice-translate-en")?.copiesResult == false
+              && command("voice-translate-en")?.needsSelection == false, "voice translate pastes, no selection")
         let input = AIClient.voiceInput(transcript: "say yes", selectedText: "Can you join?")
         check(input == #"{"selected_text":"Can you join?","speech_transcript":"say yes"}"#, "voice input JSON")
         check(!AIClient.voiceInput(transcript: "hi", selectedText: nil).contains("selected_text"), "no selected_text when absent")
@@ -142,6 +155,29 @@ enum SelfTest {
               "custom spoken language auto-detects; ISO codes are sent")
 
         check(AIClient.normalizeOutput("  a \u{2014} b\u{2014}c ") == "a, b, c", "em dashes replaced")
+
+        // Usage
+        let openRouterReply = Data(#"{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":120,"completion_tokens":30,"cost":0.00042}}"#.utf8)
+        let viaRouter = AIClient.Route(url: URL(string: "https://openrouter.ai")!, key: "k", model: "z-ai/glm-5.2", provider: "OpenRouter")
+        let routerUsage = AIClient.usage(from: openRouterReply, route: viaRouter)
+        check(routerUsage?.input == 120 && routerUsage?.output == 30 && routerUsage?.cost == 0.00042, "OpenRouter usage and exact cost parsed")
+        let openAIReply = Data(#"{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":1000000,"completion_tokens":1000000}}"#.utf8)
+        let direct = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-5.6-luna", provider: "OpenAI")
+        check(AIClient.usage(from: openAIReply, route: direct)?.cost.map { abs($0 - 1.40) < 0.0001 } == true, "OpenAI cost estimated from the price table")
+        let unknown = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-9", provider: "OpenAI")
+        check(AIClient.usage(from: openAIReply, route: unknown).map { $0.cost == nil } == true, "unknown model → no cost, tokens still counted")
+        check(AIClient.transcriptionCost(model: "whisper-1", seconds: 120).map { abs($0 - 0.012) < 0.0001 } == true, "transcription cost per minute")
+        check(catalog.models.filter(AIClient.isOpenAIModel).allSatisfy { catalog.pricing?[$0] != nil }, "every OpenAI model in the list has a price")
+        let ledger = MainActor.assumeIsolated { UsageLedger(defaults: UserDefaults(suiteName: "nib.selftest.\(UUID().uuidString)")!) }
+        MainActor.assumeIsolated {
+            ledger.record(model: "a", inputTokens: 10, outputTokens: 5, cost: 0.01)
+            ledger.record(model: "a", inputTokens: 1, outputTokens: 1, cost: nil)
+            ledger.recordTranscription(model: "whisper-1", seconds: 30, cost: 0.003)
+        }
+        let total = MainActor.assumeIsolated { ledger.total }
+        check(total.requests == 3 && total.tokens == 17 && abs(total.cost - 0.013) < 0.0001 && total.unpricedRequests == 1
+              && total.audioSeconds == 30, "ledger totals")
+        check(UsageLedger.money(0.0042) == "$0.0042" && UsageLedger.money(1.5) == "$1.50", "money formatting")
         check(TextBridge_isMixed("سلام API"), "mixed Persian/Latin detected")
         check(!TextBridge_isMixed("hello"), "plain English not mixed")
 

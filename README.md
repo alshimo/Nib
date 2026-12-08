@@ -2,7 +2,7 @@
 
 A native macOS menu-bar app for rewriting text in place. Select text anywhere, press a shortcut, and Nib replaces the selection with the result. While it works, a small glass indicator floats next to the selection and your app keeps focus.
 
-Includes voice (translate, polished message, reply, edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate and show-a-translation commands for every language in your list (English, Spanish and Persian by default; add or remove any in Settings → Languages, plus casual English and formal Spanish variants), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
+Includes voice (speak and get it typed as a translation into any of your languages, a polished message, a reply, or an edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate and show-a-translation commands for every language in your list (English, Spanish and Persian by default; add or remove any in Settings → Languages, plus casual English and formal Spanish variants), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
 
 ## Install
 
@@ -44,6 +44,10 @@ scripts/release.sh 0.2.0
 
 This bumps the version, builds for Apple Silicon and Intel, packages `Nib.dmg`, `Nib.pkg` and `Nib.zip` (`scripts/package.sh`), publishes them on GitHub Releases with the commit subjects since the last release as release notes, updates the Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap), and finally pushes a new `appcast.xml`, the feed installed copies check for updates.
 
+## Privacy
+
+Nib has no server. Your text and voice go straight from your Mac to the provider you chose (OpenAI or OpenRouter) with your own API key; there is no account, analytics, crash reporting or intermediary, so nothing you select, say or type is visible to anyone but that provider. Keys live in the macOS Keychain, usage counts (Settings → AI Models → Usage) stay on the Mac, and voice recordings are deleted right after transcription. The only other connection is to GitHub for update checks. OpenRouter reports the exact cost of each request; for direct OpenAI requests the cost shown is an estimate from the `pricing` table in `Resources/prompts.json` (USD per 1M tokens) and `transcriptionPricingPerMinute`, which are list prices and need updating when OpenAI changes them.
+
 Updates use [Sparkle](https://sparkle-project.org). Every update and the feed itself are signed with an EdDSA key stored in your login Keychain (account `nib`); Nib refuses anything not signed with it. **Back the key up**: if it's lost, installed copies can't receive updates any more.
 
 ```sh
@@ -66,7 +70,7 @@ Press a voice shortcut, speak (any language, mixing Persian and English is fine)
 
 | Command | Before you start | Result |
 | --- | --- | --- |
-| Voice → English | Put the cursor where the text should go | Translation pasted at the cursor |
+| Voice → English, Spanish, … (one per language) | Put the cursor where the text should go | Translation pasted at the cursor |
 | Voice → Polished Message | Put the cursor where the text should go | A clean written version of what you said, pasted |
 | Voice Reply | Select the message you're replying to | Your spoken reply (or instructions for it) as a polished reply, copied to the clipboard |
 | Voice Edit | Select the text to change | The selection, rewritten as you asked |
