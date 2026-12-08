@@ -56,6 +56,7 @@ final class SettingsStore: ObservableObject {
         static let transcriptionModel = "transcriptionModel"
         static let languages = "languages"
         static let accessMode = "accessMode"
+        static let soundEffects = "soundEffects"
         static let serviceConfig = "serviceConfig"
     }
 
@@ -63,6 +64,9 @@ final class SettingsStore: ObservableObject {
 
     @Published var openAIKey: String { didSet { Keychain.set(openAIKey, for: "openai"); adoptOwnKeys() } }
     @Published var openRouterKey: String { didSet { Keychain.set(openRouterKey, for: "openrouter"); adoptOwnKeys() } }
+
+    /// A quiet sound when a command finishes or fails.
+    @Published var soundEffects: Bool { didSet { defaults.set(soundEffects, forKey: Key.soundEffects) } }
 
     /// Nib's service or the user's own keys. Adding a key switches to own keys (see adoptOwnKeys).
     @Published var accessMode: AccessMode {
@@ -177,6 +181,7 @@ final class SettingsStore: ObservableObject {
         accessMode = defaults.string(forKey: Key.accessMode).flatMap(AccessMode.init(rawValue:))
             ?? (savedOpenAIKey.isEmpty && savedOpenRouterKey.isEmpty ? .service : .ownKeys)
         serviceToken = Keychain.get("nib-service")
+        soundEffects = defaults.object(forKey: Key.soundEffects) as? Bool ?? true
         serviceConfig = defaults.data(forKey: Key.serviceConfig)
             .flatMap { try? JSONDecoder().decode(ServiceConfig.self, from: $0) } ?? .fallback
         defaultModel = defaults.string(forKey: Key.defaultModel) ?? PromptCatalog.shared.defaultModel

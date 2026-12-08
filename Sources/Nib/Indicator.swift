@@ -119,7 +119,14 @@ final class Indicator {
         generation += 1
         let wasVisible = panel.isVisible && panel.alphaValue > 0.5
 
-        if phase.kind != model.phase.kind || !wasVisible { model.startedAt = Date() }
+        if phase.kind != model.phase.kind || !wasVisible {
+            model.startedAt = Date()
+            switch phase {
+            case .done, .result: Sounds.play(.success)
+            case .failed: Sounds.play(.failure)
+            default: break
+            }
+        }
         if phase.isRecording && !model.phase.isRecording {
             model.levels = Array(repeating: 0, count: IndicatorModel.barCount)
         }

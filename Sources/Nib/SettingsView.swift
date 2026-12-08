@@ -203,6 +203,10 @@ private struct GeneralPage: View {
                                              set: { settings.launchAtLogin = $0 }))
                         .toggleStyle(.switch).labelsHidden()
                 }
+                SettingRow(symbol: "speaker.wave.2.fill", tint: .purple, title: "Sound effects",
+                           subtitle: "A quiet pop when a command finishes, a soft thud when it fails.") {
+                    Toggle("", isOn: $settings.soundEffects).toggleStyle(.switch).labelsHidden()
+                }
             } header: {
                 Text("System")
             }

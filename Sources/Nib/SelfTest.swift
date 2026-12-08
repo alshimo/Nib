@@ -228,6 +228,8 @@ enum SelfTest {
               && AIClient.serviceVoiceProblem(config: withVoice, seconds: 200)?.contains("2 minutes") == true
               && AIClient.serviceVoiceProblem(config: .fallback, seconds: 1)?.contains("isn’t part") == true, "service voice limits")
 
+        check(Sounds.sound(for: .success) != nil && Sounds.sound(for: .failure) != nil
+              && Sounds.sound(for: .success)?.volume == Sounds.volume && Sounds.volume <= 0.25, "feedback sounds exist and are quiet")
         check(TextBridge_isMixed("سلام API"), "mixed Persian/Latin detected")
         check(!TextBridge_isMixed("hello"), "plain English not mixed")
 
