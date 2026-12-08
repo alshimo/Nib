@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.3.0</title>
-      <pubDate>Tue, 08 Dec 2026 12:45:40 +0000</pubDate>
-      <sparkle:version>9</sparkle:version>
-      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <title>Nib 0.4.0</title>
+      <pubDate>Tue, 08 Dec 2026 13:22:05 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.3.0</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Translation languages are editable: add or remove any language in Settings → Languages (English, Spanish, Persian by default); the spoken-language picker follows the list</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.3.0/Nib.zip" type="application/octet-stream" sparkle:edSignature="ATSJNfav6fdSIWbWHmwa2GOD76EEhIshgOczPWmVGdn3Ech3DvaQ6PaeGyyacXkkEtwSWuSf4CpeW3uep9WnCw==" length="3704742"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.4.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Voice → any language, full-length voice translations, usage and cost per model, key setup guides and a privacy statement in Settings</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.4.0/Nib.zip" type="application/octet-stream" sparkle:edSignature="d8TEtPTSmuq9Shf6NX+RJGl2Dz8Q8vnbH5XsjE3JD1ZPGGyeRcIwuqkrZZVZEaSXeHhw/XJgdx029KZuXjO8BQ==" length="3861626"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: O515hwkCqMmqJmDkEhGuLAONvbmLGDHshV/QE/ABvhMQuGCgvwkIiPan7s5HkiB12aD8k0F6yEEH1t9FAN5NDg==
-length: 1149
+edSignature: liaxrPTAg1C5RmlzOYoUwQ17Bix7HZ+aglAPBPtaieX4AXHn3reQsU++xkTmfZzDTBJ+lbcJTSeofcEXDTfCCw==
+length: 1112
 -->
