@@ -20,7 +20,6 @@ enum NibMain {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = SettingsStore.shared
-    private let catalog = PromptCatalog.shared
     private lazy var runner = CommandRunner(settings: settings)
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
@@ -46,8 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Indicator.shared.onOpenSettings = { [weak self] in self?.openSettings() }
         AppUpdater.shared.start()
 
-        // Re-register when shortcuts change; release them all while one is being recorded.
-        settings.$shortcuts.combineLatest(settings.$isRecordingShortcut)
+        // Re-register when shortcuts or languages change; release them all while one is being recorded.
+        settings.$shortcuts.combineLatest(settings.$isRecordingShortcut, settings.$languages)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.registerHotKeys() }
             .store(in: &subscriptions)
@@ -69,8 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !settings.isRecordingShortcut else { return }
 
         var conflicts = Set<String>()
+        let commands = settings.commands
         for (commandID, shortcut) in settings.shortcuts {
-            guard let command = catalog.command(id: commandID) else { continue }
+            guard let command = commands.first(where: { $0.id == commandID }) else { continue }
             if let id = HotKeyCenter.shared.register(shortcut, handler: { [weak self] in self?.runner.run(command) }) {
                 registeredHotKeys.append(id)
             } else {
@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(.separator())
         }
 
-        for group in catalog.groups {
+        for group in settings.groups {
             menu.addItem(.sectionHeader(title: group.name))
             for command in group.commands {
                 let entry = item(command.title, #selector(runFromMenu(_:)),
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func runFromMenu(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, let command = catalog.command(id: id) else { return }
+        guard let id = sender.representedObject as? String, let command = settings.command(id: id) else { return }
         // Let the menu finish closing so focus is back in the target app.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.runner.run(command) }
     }

@@ -2,7 +2,7 @@
 
 A native macOS menu-bar app for rewriting text in place. Select text anywhere, press a shortcut, and Nib replaces the selection with the result. While it works, a small glass indicator floats next to the selection and your app keeps focus.
 
-Includes 30 commands: voice (translate, polished message, reply, edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate (English, casual English, Turkish, Persian, Spanish, formal Spanish), show a translation without replacing your text (English, casual English, Turkish, Persian, Spanish), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
+Includes voice (translate, polished message, reply, edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate and show-a-translation commands for every language in your list (English, Spanish and Persian by default; add or remove any in Settings → Languages, plus casual English and formal Spanish variants), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
 
 ## Install
 
@@ -75,7 +75,7 @@ Voice needs an OpenAI key (OpenRouter can't transcribe) and microphone access. S
 
 ## Show commands
 
-**Show in English / Persian / Turkish / Spanish / Casual English** translate the selection and show it in a card next to it, leaving your text untouched. Useful for reading a message in another language. The card has **Copy** (Return), **Replace** (pastes it over the selection) and **Original** (copies the source text). Persian results read right to left.
+**Show in <language>** (one per language in Settings → Languages, plus Casual English) translates the selection and shows it in a card next to it, leaving your text untouched. Useful for reading a message in another language. The card has **Copy** (Return), **Replace** (pastes it over the selection) and **Original** (copies the source text). Persian results read right to left.
 
 ## How a command runs
 
@@ -90,6 +90,7 @@ Voice needs an OpenAI key (OpenRouter can't transcribe) and microphone access. S
 
 - `templates`: one entry per action, each with a `system` prompt and a `user` prompt. `{text}` in the user prompt is replaced with the selected text; if it's missing, the text is appended inside `<source_text>` tags.
 - `commands`: what appears in the menu and Settings. `action` picks a template, `group` places it in a section, `preferenceName` is the key for per-command model overrides, and `translationInput: true` makes mixed Persian/English selections use ⌘C for correct text order. `output` is `paste` (the default), `copy` (to the clipboard) or `show` (a result card).
+- `languageCommands`: command templates instantiated for each language the user lists in Settings → Languages (`{code}`, `{Code}` and `{language}` are filled in). A fixed command with a `language` code only appears while that language is listed. `translationNotes` adds per-language instructions to the `translateTo` template.
 - `outputStyleRule`: appended to every system prompt.
 - `models` / `defaultModel`: the model choices shown in Settings.
 

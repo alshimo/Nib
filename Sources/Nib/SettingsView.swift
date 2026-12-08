@@ -4,7 +4,7 @@ import Combine
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, ai, voice, commands, context, about
+    case general, ai, voice, languages, commands, context, about
     var id: String { rawValue }
 
     var title: String {
@@ -12,6 +12,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "General"
         case .ai: return "AI Models"
         case .voice: return "Voice"
+        case .languages: return "Languages"
         case .commands: return "Commands"
         case .context: return "Context"
         case .about: return "About"
@@ -23,6 +24,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return "gearshape.fill"
         case .ai: return "sparkles"
         case .voice: return "mic.fill"
+        case .languages: return "globe"
         case .commands: return "command"
         case .context: return "person.text.rectangle.fill"
         case .about: return "info.circle.fill"
@@ -34,6 +36,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .general: return .gray
         case .ai: return Brand.violet
         case .voice: return CommandStyle.tint(for: "Voice")
+        case .languages: return CommandStyle.tint(for: "Translate")
         case .commands: return Brand.ink
         case .context: return Color(red: 0.98, green: 0.55, blue: 0.20)
         case .about: return Brand.ink
@@ -74,6 +77,7 @@ struct SettingsView: View {
                 case .general: GeneralPage()
                 case .ai: AIPage()
                 case .voice: VoicePage()
+                case .languages: LanguagesPage()
                 case .commands: CommandsPage()
                 case .context: ContextPage()
                 case .about: AboutPage()
@@ -404,10 +408,10 @@ private struct VoicePage: View {
 
             Section {
                 Picker(selection: $settings.voiceLanguage) {
-                    ForEach(SettingsStore.voiceLanguages, id: \.code) { Text($0.name).tag($0.code) }
+                    ForEach(settings.voiceLanguageChoices, id: \.code) { Text($0.name).tag($0.code) }
                 } label: {
                     SettingLabel(symbol: "globe", tint: .blue, title: "Spoken language",
-                                 subtitle: "Persian handles mixed-in English terms. If you also speak whole English messages, choose Detect automatically.")
+                                 subtitle: "Your languages from Languages. A fixed language handles mixed-in English terms; if you also speak whole English messages, choose Detect automatically.")
                 }
                 Picker(selection: $settings.transcriptionModel) {
                     ForEach(SettingsStore.transcriptionModels, id: \.self) { Text($0).tag($0) }
@@ -432,13 +436,62 @@ private struct VoicePage: View {
     }
 }
 
+// MARK: - Languages
+
+private struct LanguagesPage: View {
+    @ObservedObject private var settings = SettingsStore.shared
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 0) {
+                    Step(symbol: "plus.circle", title: "Add a language", detail: "any language, or your own name for one")
+                    Arrow()
+                    Step(symbol: "translate", title: "Commands appear", detail: "Translate to · Show in")
+                    Arrow()
+                    Step(symbol: "command", title: "Give them shortcuts", detail: "in Commands")
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section {
+                SettingLabel(symbol: "globe", tint: CommandStyle.tint(for: "Translate"), title: "Translation languages",
+                             subtitle: "Each one adds “Translate to” (replaces your text) and “Show in” (a card next to it).")
+                LanguagesEditor(languages: $settings.languages)
+            } header: {
+                Text("Languages")
+            } footer: {
+                Text("Casual English and formal Spanish stay available while English and Spanish are listed. Removing a language removes its commands and their shortcuts. Spoken language for voice is set in Voice.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                ForEach(settings.groups.filter { $0.name == "Translate" || $0.name == "Show" }, id: \.name) { group in
+                    HStack(alignment: .top, spacing: 12) {
+                        IconTile(symbol: CommandStyle.symbol(forGroup: group.name),
+                                 tint: CommandStyle.tint(for: group.name), size: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(group.name)
+                            Text(group.commands.map(\.title).joined(separator: " · "))
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            } header: {
+                Text("Your commands")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
 // MARK: - Commands
 
 private struct CommandsPage: View {
     @ObservedObject private var settings = SettingsStore.shared
     @State private var search = ""
     @FocusState private var searchFocused: Bool
-    private let catalog = PromptCatalog.shared
 
     var body: some View {
         Form {
@@ -447,8 +500,10 @@ private struct CommandsPage: View {
                 // stays identical across Settings pages.
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search commands", text: $search)
+                    TextField("Search", text: $search, prompt: Text("Search commands"))
+                        .labelsHidden()
                         .textFieldStyle(.plain)
+                        .frame(maxWidth: .infinity)
                         .focused($searchFocused)
                         .onExitCommand { search = ""; searchFocused = false }
                     if !search.isEmpty {
@@ -494,8 +549,9 @@ private struct CommandsPage: View {
 
     private var filteredGroups: [(name: String, commands: [NibCommand])] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return catalog.groups }
-        return catalog.groups.compactMap { group in
+        let groups = settings.groups
+        guard !query.isEmpty else { return groups }
+        return groups.compactMap { group in
             let matches = group.commands.filter {
                 $0.title.localizedCaseInsensitiveContains(query)
                     || ($0.description ?? "").localizedCaseInsensitiveContains(query)

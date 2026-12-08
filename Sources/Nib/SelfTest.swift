@@ -21,11 +21,40 @@ enum SelfTest {
         }
 
         let catalog = PromptCatalog.shared
-        check(!catalog.commands.isEmpty, "catalog has commands (\(catalog.commands.count))")
-        check(catalog.commands.allSatisfy { catalog.templates[$0.action] != nil }, "every command has a template")
+        let commands = catalog.commands(for: Language.defaults)
+        func command(_ id: String) -> NibCommand? { commands.first { $0.id == id } }
+        check(!commands.isEmpty, "catalog has commands (\(commands.count))")
+        check(commands.allSatisfy { catalog.template(for: $0) != nil }, "every command has a template")
         check(catalog.models.contains(catalog.defaultModel), "default model is in the model list")
 
-        let rewrite = catalog.command(id: "rewrite")!
+        // Languages
+        check(Language.defaults.map(\.code) == ["en", "es", "fa"], "default languages: English, Spanish, Persian")
+        check(commands.filter { $0.group == "Translate" }.map(\.id)
+              == ["translate-en", "translate-en-casual", "translate-es", "translate-es-formal", "translate-fa"],
+              "translate commands follow the language list, variants after their language")
+        let german = catalog.commands(for: [Language(code: "de", name: "German")])
+        check(german.map(\.id).filter { $0.hasPrefix("translate-") || $0.hasPrefix("show-") } == ["translate-de", "show-de"],
+              "one language → its two commands, no English/Spanish variants")
+        let translateDe = german.first { $0.id == "translate-de" }!
+        check(translateDe.title == "Translate to German" && translateDe.preferenceName == "translateDe"
+              && translateDe.successMessage == "German translation pasted", "generated command text")
+        check(PromptCatalog.groups(of: german).map(\.name) == ["Rewrite", "Voice", "Translate", "Show", "Reply", "Transform"],
+              "group order is kept when a group has only generated commands")
+        let deTemplate = catalog.template(for: translateDe)!
+        check(deTemplate.user.contains("into natural, clear German") && !deTemplate.user.contains("{language}")
+              && !deTemplate.user.contains("{notes}") && deTemplate.user.contains("{text}"), "template fills {language} and {notes}, keeps {text}")
+        let faTemplate = catalog.template(for: command("translate-fa")!)!
+        check(faTemplate.user.contains("RTL/LTR") && deTemplate.user.contains("another language.\n\n<source_text>"),
+              "language notes added for Persian, none for German")
+        check(catalog.template(for: command("translate-es-formal")!)?.user.contains("usted") == true, "variants keep their own template")
+        check(Language.resolve("german") == Language(code: "de", name: "German")
+              && Language.resolve("DE")?.name == "German", "resolve by name or code")
+        check(Language.resolve("Brazilian Portuguese!") == Language(code: "brazilian-portuguese", name: "Brazilian Portuguese!")
+              && Language(code: "brazilian-portuguese", name: "").capitalizedCode == "BrazilianPortuguese", "custom language gets a slug code")
+        check(Language.resolve("  ") == nil, "blank input is not a language")
+        check(Language.matches("per").first?.code == "fa", "search finds Persian")
+
+        let rewrite = command("rewrite")!
         let template = catalog.templates[rewrite.action]!
         let messages = AIClient.buildMessages(template: template, styleRule: catalog.outputStyleRule,
                                               text: "hello {text} world", additionalContext: "I work at Acme")
@@ -38,12 +67,12 @@ enum SelfTest {
         check(multiline.contains("written on 4 lines") && multiline.hasSuffix(catalog.outputStyleRule), "multi-line rewrite keeps line breaks")
         check(catalog.styleRule(for: template, text: "one line") == catalog.outputStyleRule, "single line gets no line rule")
         check(catalog.outputStyleRule.contains("digits stay digits"), "numbers stay as written")
-        check(catalog.command(id: "corporate").map { $0.group == "Rewrite" && catalog.templates[$0.action]?.keepLineBreaks == true } == true,
+        check(command("corporate").map { $0.group == "Rewrite" && catalog.templates[$0.action]?.keepLineBreaks == true } == true,
               "corporate rewrite in Rewrite group")
-        let summary = catalog.templates[catalog.command(id: "summarize")!.action]!
+        let summary = catalog.templates[command("summarize")!.action]!
         check(catalog.styleRule(for: summary, text: "a\nb") == catalog.outputStyleRule, "summaries may reflow lines")
         check(["rewrite", "workplace", "corporate", "friendly", "shorten", "humor", "translate-en", "translate-fa", "show-fa"].allSatisfy {
-            catalog.templates[catalog.command(id: $0)!.action]?.keepLineBreaks == true }, "rewrites and translations keep lines")
+            catalog.templates[command($0)!.action]?.keepLineBreaks == true }, "rewrites and translations keep lines")
 
         let gpt56 = AIClient.completionParameters(model: "gpt-5.6-luna", temperature: 0.3, maxTokens: 1_000)
         check(gpt56["max_completion_tokens"] as? Int == 1_000 && gpt56["reasoning_effort"] as? String == "none",
@@ -67,13 +96,13 @@ enum SelfTest {
         settings.openAIKey = ""
         check((try? AIClient.route(model: "gpt-4o-mini", settings: settings))?.model == "openai/gpt-4o-mini",
               "gpt via OpenRouter gets openai/ prefix")
-        check(settings.model(for: catalog.command(id: "translate-es-formal")!) == "z-ai/glm-5.2",
-              "override shared by preferenceName")
+        check(settings.model(for: command("translate-es-formal")!) == "z-ai/glm-5.2"
+              && settings.model(for: command("show-es")!) == "z-ai/glm-5.2", "override shared by preferenceName")
         check(settings.model(for: rewrite) == "gpt-5.6-luna", "no override → default")
 
         // Show
-        let shown = catalog.commands.filter(\.showsResult)
-        check(shown.map(\.id) == ["show-en", "show-fa", "show-tr", "show-es", "show-en-casual"], "five show commands")
+        let shown = commands.filter(\.showsResult)
+        check(shown.map(\.id) == ["show-en", "show-en-casual", "show-es", "show-fa"], "four show commands by default")
         check(shown.allSatisfy { catalog.templates[$0.action] != nil && $0.translationInput && !$0.isVoice },
               "show commands reuse translation templates")
         check(ResultCard(text: "سلام، حالت چطوره؟ امروز کار زیادی داریم.", title: "").isRightToLeft, "Persian result is RTL")
@@ -88,12 +117,12 @@ enum SelfTest {
         check(Vocabulary.join(["A", "B"]) == "A, B", "vocabulary join")
 
         // Voice
-        let voiceCommands = catalog.commands.filter(\.isVoice)
+        let voiceCommands = commands.filter(\.isVoice)
         check(voiceCommands.count == 4, "four voice commands")
-        check(catalog.command(id: "voice-reply")?.copiesResult == true
-              && catalog.command(id: "voice-reply")?.needsSelection == true, "voice reply copies and needs a selection")
-        check(catalog.command(id: "voice-translate")?.copiesResult == false
-              && catalog.command(id: "voice-translate")?.needsSelection == false, "voice translate pastes, no selection")
+        check(command("voice-reply")?.copiesResult == true
+              && command("voice-reply")?.needsSelection == true, "voice reply copies and needs a selection")
+        check(command("voice-translate")?.copiesResult == false
+              && command("voice-translate")?.needsSelection == false, "voice translate pastes, no selection")
         let input = AIClient.voiceInput(transcript: "say yes", selectedText: "Can you join?")
         check(input == #"{"selected_text":"Can you join?","speech_transcript":"say yes"}"#, "voice input JSON")
         check(!AIClient.voiceInput(transcript: "hi", selectedText: nil).contains("selected_text"), "no selected_text when absent")
@@ -107,6 +136,10 @@ enum SelfTest {
         let bodyText = String(decoding: multipart.httpBody ?? Data(), as: UTF8.self)
         check(bodyText.contains("name=\"model\"\r\n\r\nwhisper-1") && !bodyText.contains("name=\"language\""),
               "multipart has model, omits language when auto")
+        let custom = TranscriptionSettings(apiKey: "k", model: "whisper-1", language: "brazilian-portuguese", vocabulary: "")
+        let customBody = String(decoding: AIClient.makeTranscriptionRequest(audio: Data([1]), fileName: "r.m4a", settings: custom).httpBody ?? Data(), as: UTF8.self)
+        check(!customBody.contains("name=\"language\"") && persian.apiLanguage == "fa",
+              "custom spoken language auto-detects; ISO codes are sent")
 
         check(AIClient.normalizeOutput("  a \u{2014} b\u{2014}c ") == "a, b, c", "em dashes replaced")
         check(TextBridge_isMixed("سلام API"), "mixed Persian/Latin detected")
@@ -129,7 +162,7 @@ enum SelfTest {
         }
         let url = URL(fileURLWithPath: args[index + 1])
         let commandID = args.count > index + 2 ? args[index + 2] : "voice-message"
-        guard let command = PromptCatalog.shared.command(id: commandID), command.isVoice else {
+        guard let command = SettingsStore.shared.command(id: commandID), command.isVoice else {
             FileHandle.standardError.write(Data("Not a voice command: \(commandID)\n".utf8))
             return 2
         }
@@ -160,7 +193,7 @@ enum SelfTest {
     }
 
     private static func complete(args: [String], index: Int) -> Int32 {
-        guard args.count > index + 1, let command = PromptCatalog.shared.command(id: args[index + 1]) else {
+        guard args.count > index + 1, let command = SettingsStore.shared.command(id: args[index + 1]) else {
             FileHandle.standardError.write(Data("Usage: Nib --complete <command-id> [--model m] < text\n".utf8))
             return 2
         }

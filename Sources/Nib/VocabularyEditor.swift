@@ -49,8 +49,10 @@ struct VocabularyEditor: View {
             HStack(spacing: 6) {
                 Image(systemName: "plus.circle.fill")
                     .foregroundStyle(draft.isEmpty ? Color.secondary : Brand.ink)
-                TextField("Add a name or term, then press Return", text: $draft)
+                TextField("Term", text: $draft, prompt: Text("Add a name or term, then press Return"))
+                    .labelsHidden()
                     .textFieldStyle(.plain)
+                    .frame(maxWidth: .infinity)
                     .focused($fieldFocused)
                     .onSubmit(addDraft)
             }

@@ -90,7 +90,7 @@ enum AIClient {
 
     static func makeRequest(command: NibCommand, text: String, settings: AIRequestSettings,
                             maxTokens: Int? = nil, catalog: PromptCatalog = .shared) throws -> URLRequest {
-        guard let template = catalog.templates[command.action] else {
+        guard let template = catalog.template(for: command) else {
             throw AIError("Unknown action: \(command.action)")
         }
         let route = try route(model: settings.model(for: command), settings: settings)
@@ -171,6 +171,9 @@ struct TranscriptionSettings {
     var language: String
     var vocabulary: String
 
+    /// Only real ISO codes go to the API; a custom language (slug code) falls back to auto-detect.
+    var apiLanguage: String { Language.known(code: language) != nil ? language : "" }
+
     func prompt(catalog: PromptCatalog = .shared) -> String {
         let prompts = catalog.transcriptionPrompts ?? [:]
         let base = prompts[language] ?? prompts["default"] ?? ""
@@ -205,7 +208,7 @@ extension AIClient {
         body.append(Data("\r\n".utf8))
         field("model", settings.model)
         field("response_format", "json")
-        if !settings.language.isEmpty { field("language", settings.language) }
+        if !settings.apiLanguage.isEmpty { field("language", settings.apiLanguage) }
         let prompt = settings.prompt()
         if !prompt.isEmpty { field("prompt", prompt) }
         body.append(Data("--\(boundary)--\r\n".utf8))

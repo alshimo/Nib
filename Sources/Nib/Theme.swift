@@ -29,16 +29,8 @@ enum CommandStyle {
         "voice-message": "text.bubble.fill",
         "voice-reply": "arrowshape.turn.up.left.fill",
         "voice-edit": "waveform",
-        "translate-en": "character.bubble.fill",
-        "translate-tr": "globe.europe.africa.fill",
-        "translate-fa": "globe.asia.australia.fill",
-        "translate-es": "globe.americas.fill",
         "translate-es-formal": "person.crop.circle.badge.checkmark",
         "translate-en-casual": "bubble.left.and.bubble.right.fill",
-        "show-en": "character.bubble.fill",
-        "show-fa": "globe.asia.australia.fill",
-        "show-tr": "globe.europe.africa.fill",
-        "show-es": "globe.americas.fill",
         "show-en-casual": "bubble.left.and.bubble.right.fill",
         "positive": "hand.thumbsup.fill",
         "negative": "hand.thumbsdown.fill",
@@ -51,7 +43,24 @@ enum CommandStyle {
         "keypoints": "list.star",
     ]
 
-    static func symbol(for id: String) -> String { symbols[id] ?? "sparkles" }
+    /// Globes for generated "translate-<code>" / "show-<code>" commands, by where the language is spoken.
+    private static let languageSymbols: [String: String] = [
+        "en": "character.bubble.fill",
+        "es": "globe.americas.fill", "pt": "globe.americas.fill",
+        "fa": "globe.asia.australia.fill", "ar": "globe.asia.australia.fill", "he": "globe.asia.australia.fill",
+        "zh": "globe.asia.australia.fill", "ja": "globe.asia.australia.fill", "ko": "globe.asia.australia.fill",
+        "hi": "globe.central.south.asia.fill", "ur": "globe.central.south.asia.fill", "bn": "globe.central.south.asia.fill",
+        "tr": "globe.europe.africa.fill", "de": "globe.europe.africa.fill", "fr": "globe.europe.africa.fill",
+        "it": "globe.europe.africa.fill", "ru": "globe.europe.africa.fill", "nl": "globe.europe.africa.fill",
+    ]
+
+    static func symbol(for id: String) -> String {
+        if let symbol = symbols[id] { return symbol }
+        for prefix in ["translate-", "show-"] where id.hasPrefix(prefix) {
+            return languageSymbols[String(id.dropFirst(prefix.count))] ?? "globe"
+        }
+        return "sparkles"
+    }
 
     static func tint(for group: String) -> Color {
         switch group {
