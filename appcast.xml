@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.2.5</title>
-      <pubDate>Fri, 04 Dec 2026 20:14:46 +0000</pubDate>
-      <sparkle:version>8</sparkle:version>
-      <sparkle:shortVersionString>0.2.5</sparkle:shortVersionString>
+      <title>Nib 0.3.0</title>
+      <pubDate>Tue, 08 Dec 2026 12:45:40 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.2.5</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Make Friendly Rewrite read like a chat between friends; English output uses Western digits</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.2.5/Nib.zip" type="application/octet-stream" sparkle:edSignature="ugfCyt403ByIgVuiUxzCHb/qO+Oa2rGfcGacGWAx9eiCDHbpdRG0Gv7kl3vL/itsIrSD1ZQ82rTqrMftUkOxDA==" length="3544606"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.3.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Translation languages are editable: add or remove any language in Settings → Languages (English, Spanish, Persian by default); the spoken-language picker follows the list</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.3.0/Nib.zip" type="application/octet-stream" sparkle:edSignature="ATSJNfav6fdSIWbWHmwa2GOD76EEhIshgOczPWmVGdn3Ech3DvaQ6PaeGyyacXkkEtwSWuSf4CpeW3uep9WnCw==" length="3704742"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Cv6PK85upqRNdam0VG/YayoBMiBoKKCKOZLfkgYJWn95GXvnPPDsevYZmLvNscMPJz9Rd3q8RzObt4cn3zA7CA==
-length: 1067
+edSignature: O515hwkCqMmqJmDkEhGuLAONvbmLGDHshV/QE/ABvhMQuGCgvwkIiPan7s5HkiB12aD8k0F6yEEH1t9FAN5NDg==
+length: 1149
 -->
