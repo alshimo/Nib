@@ -10,13 +10,28 @@ struct AIRequestSettings {
     var temperature: Double
     var maxTokens: Int
     var additionalContext: String
+    var accessMode: AccessMode = .ownKeys
+    var service: ServiceAccess = ServiceAccess(url: NibService.defaultURL, token: "", config: .fallback)
 
     var hasAnyKey: Bool { !openAIKey.isEmpty || !openRouterKey.isEmpty }
+    var usesService: Bool { accessMode == .service }
+    /// The service needs no key; own keys need at least one.
+    var canRun: Bool { usesService || hasAnyKey }
 
+    /// The configured model, or the service's default when the service doesn't offer it.
     func model(for command: NibCommand) -> String {
         let override = modelOverrides[command.preferenceName]?.trimmingCharacters(in: .whitespaces) ?? ""
-        return override.isEmpty ? defaultModel : override
+        let chosen = override.isEmpty ? defaultModel : override
+        guard usesService else { return chosen }
+        return service.config.models.contains(chosen) ? chosen : service.config.defaultModel
     }
+}
+
+/// How to reach Nib's service for one request.
+struct ServiceAccess {
+    var url: URL
+    var token: String
+    var config: ServiceConfig
 }
 
 struct AIError: LocalizedError {
@@ -75,6 +90,10 @@ enum AIClient {
     }
 
     static func route(model: String, settings: AIRequestSettings) throws -> Route {
+        if settings.usesService {
+            return Route(url: settings.service.url.appendingPathComponent("v1/chat"), key: settings.service.token,
+                         model: model, provider: NibService.name)
+        }
         let openAI = isOpenAIModel(model)
         if openAI && !settings.openAIKey.isEmpty {
             return Route(url: URL(string: "https://api.openai.com/v1/chat/completions")!,
@@ -117,6 +136,7 @@ enum AIClient {
         request.setValue("Bearer \(route.key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if route.provider == "OpenRouter" { request.setValue("Nib", forHTTPHeaderField: "X-Title") }
+        if settings.usesService { request.setValue(NibService.clientVersion, forHTTPHeaderField: NibService.clientHeader) }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return (request, route)
     }
@@ -128,15 +148,54 @@ enum AIClient {
                     maxTokens: Int? = nil, requireComplete: Bool = false, extraInstruction: String? = nil) async throws -> String {
         let (request, route) = try prepare(command: command, text: text, settings: settings, maxTokens: maxTokens,
                                            extraInstruction: extraInstruction)
-        let (data, response) = try await send(request, provider: route.provider)
+        let data: Data
+        let response: URLResponse
+        if settings.usesService {
+            (data, response) = try await sendToService(token: settings.service.token) { token in
+                var withToken = settings
+                withToken.service.token = token
+                return try prepare(command: command, text: text, settings: withToken, maxTokens: maxTokens,
+                                   extraInstruction: extraInstruction).request
+            }
+        } else {
+            (data, response) = try await send(request, provider: route.provider)
+        }
         let output = try parse(data: data, response: response, provider: route.provider, requireComplete: requireComplete)
         if let usage = usage(from: data, route: route) {
             await MainActor.run {
-                UsageLedger.shared.record(model: route.model, inputTokens: usage.input,
-                                          outputTokens: usage.output, cost: usage.cost)
+                UsageLedger.shared.record(model: usageLabel(model: route.model, viaService: settings.usesService),
+                                          inputTokens: usage.input, outputTokens: usage.output, cost: usage.cost)
             }
         }
         return output
+    }
+
+    /// Service requests are listed apart in Usage: their cost is Nib's, not the user's.
+    static func usageLabel(model: String, viaService: Bool) -> String {
+        viaService ? "\(model) (Nib)" : model
+    }
+
+    /// Where a new install token is kept. Replaceable for tests.
+    static var storeServiceToken: @MainActor (String) -> Void = { SettingsStore.shared.serviceToken = $0 }
+
+    static func registerWithService(url: URL) async throws -> String {
+        let token = try await NibService.register(base: url)
+        await MainActor.run { storeServiceToken(token) }
+        return token
+    }
+
+    /// Sends a request to Nib's service: registers this install first when it has no token, and once
+    /// more if the service no longer recognizes the token (its data was reset, for example).
+    static func sendToService(token: String, url: URL = NibService.baseURL,
+                              make: (String) throws -> URLRequest) async throws -> (Data, URLResponse) {
+        var token = token
+        if token.isEmpty { token = try await registerWithService(url: url) }
+        var (data, response) = try await send(try make(token), provider: NibService.name)
+        if ServiceError.from(data: data, response: response)?.isInvalidToken == true {
+            token = try await registerWithService(url: url)
+            (data, response) = try await send(try make(token), provider: NibService.name)
+        }
+        return (data, response)
     }
 
     /// Token counts from a completion, with the cost OpenRouter reports or an estimate for OpenAI.
@@ -146,7 +205,7 @@ enum AIClient {
         let input = usage["prompt_tokens"] as? Int ?? 0
         let output = usage["completion_tokens"] as? Int ?? 0
         let cost: Double?
-        if route.provider == "OpenRouter" {
+        if route.provider == "OpenRouter" || route.provider == NibService.name {
             cost = (usage["cost"] as? NSNumber)?.doubleValue
         } else {
             cost = catalog.estimatedCost(model: route.model, inputTokens: input, outputTokens: output)
@@ -173,6 +232,8 @@ enum AIClient {
     static func parse(data: Data, response: URLResponse, provider: String,
                       requireComplete: Bool = false) throws -> String {
         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        // The service writes its errors for the user; providers' errors get a prefix.
+        if provider == NibService.name, let error = ServiceError.from(data: data, response: response) { throw error }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             let detail = (json?["error"] as? [String: Any])?["message"] as? String
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -204,6 +265,10 @@ struct TranscriptionSettings {
     /// ISO-639-1 code, or empty to auto-detect.
     var language: String
     var vocabulary: String
+    /// Set when transcription goes through Nib's service instead of the user's OpenAI key.
+    var service: ServiceAccess? = nil
+
+    var usesService: Bool { service != nil }
 
     /// Only real ISO codes go to the API; a custom language (slug code) falls back to auto-detect.
     var apiLanguage: String { Language.known(code: language) != nil ? language : "" }
@@ -258,8 +323,9 @@ extension AIClient {
         max(configured, min(12_000, transcript.count / 2 + 2_048))
     }
 
-    static func makeTranscriptionRequest(audio: Data, fileName: String,
-                                         settings: TranscriptionSettings) -> URLRequest {
+    /// - Parameter seconds: the recording's length, sent to the service so it can enforce its limit.
+    static func makeTranscriptionRequest(audio: Data, fileName: String, settings: TranscriptionSettings,
+                                         seconds: Double? = nil, token: String? = nil) -> URLRequest {
         let boundary = "nib-\(UUID().uuidString)"
         var body = Data()
         func field(_ name: String, _ value: String) {
@@ -273,26 +339,56 @@ extension AIClient {
         if !settings.apiLanguage.isEmpty { field("language", settings.apiLanguage) }
         let prompt = settings.prompt()
         if !prompt.isEmpty { field("prompt", prompt) }
+        if let seconds, settings.usesService { field("duration_seconds", String(format: "%.1f", seconds)) }
         body.append(Data("--\(boundary)--\r\n".utf8))
 
-        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/audio/transcriptions")!,
-                                 timeoutInterval: 120)
+        var request: URLRequest
+        if let service = settings.service {
+            request = NibService.request("v1/transcribe", base: service.url, token: token ?? service.token, timeout: 120)
+        } else {
+            request = URLRequest(url: URL(string: "https://api.openai.com/v1/audio/transcriptions")!, timeoutInterval: 120)
+            request.setValue("Bearer \(settings.apiKey)", forHTTPHeaderField: "Authorization")
+        }
         request.httpMethod = "POST"
-        request.setValue("Bearer \(settings.apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         return request
     }
 
+    /// Why the service can't transcribe this recording, or nil when it can.
+    static func serviceVoiceProblem(config: ServiceConfig, seconds: Double) -> String? {
+        guard config.transcription.enabled else {
+            return "Voice isn’t part of \(NibService.name). Switch to your own OpenAI key in Nib Settings to use it."
+        }
+        guard seconds <= Double(config.transcription.maxSeconds) + 1 else {
+            let minutes = max(1, config.transcription.maxSeconds / 60)
+            return "\(NibService.name) transcribes up to \(minutes) minute\(minutes == 1 ? "" : "s") at a time. "
+                + "Record less, or add your own OpenAI key in Nib Settings."
+        }
+        return nil
+    }
+
     static func transcribe(fileURL: URL, settings: TranscriptionSettings) async throws -> String {
-        guard !settings.apiKey.isEmpty else {
+        guard settings.usesService || !settings.apiKey.isEmpty else {
             throw AIError("Voice needs an OpenAI API key (OpenRouter can’t transcribe audio). Add one in Nib Settings.")
         }
         let audio = try Data(contentsOf: fileURL)
         guard !audio.isEmpty else { throw AIError("The recording was empty.") }
         guard audio.count < 24 * 1024 * 1024 else { throw AIError("The recording is too long to transcribe.") }
-        let request = makeTranscriptionRequest(audio: audio, fileName: "recording.m4a", settings: settings)
-        let (data, response) = try await send(request, provider: "OpenAI")
+        let seconds = audioSeconds(fileURL)
+        let data: Data
+        let response: URLResponse
+        if let service = settings.service {
+            if let problem = serviceVoiceProblem(config: service.config, seconds: seconds) { throw AIError(problem) }
+            (data, response) = try await sendToService(token: service.token, url: service.url) { token in
+                makeTranscriptionRequest(audio: audio, fileName: "recording.m4a", settings: settings,
+                                         seconds: seconds, token: token)
+            }
+            if let error = ServiceError.from(data: data, response: response) { throw error }
+        } else {
+            let request = makeTranscriptionRequest(audio: audio, fileName: "recording.m4a", settings: settings)
+            (data, response) = try await send(request, provider: "OpenAI")
+        }
         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             let detail = (json?["error"] as? [String: Any])?["message"] as? String ?? ""
@@ -300,9 +396,9 @@ extension AIClient {
         }
         let text = (json?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !text.isEmpty else { throw AIError("No speech was recognized. Try again, a bit closer to the mic.") }
-        let seconds = audioSeconds(fileURL)
         let cost = transcriptionCost(model: settings.model, seconds: seconds)
-        await MainActor.run { UsageLedger.shared.recordTranscription(model: settings.model, seconds: seconds, cost: cost) }
+        let label = usageLabel(model: settings.model, viaService: settings.usesService)
+        await MainActor.run { UsageLedger.shared.recordTranscription(model: label, seconds: seconds, cost: cost) }
         return text
     }
 

@@ -178,6 +178,56 @@ enum SelfTest {
         check(total.requests == 3 && total.tokens == 17 && abs(total.cost - 0.013) < 0.0001 && total.unpricedRequests == 1
               && total.audioSeconds == 30, "ledger totals")
         check(UsageLedger.money(0.0042) == "$0.0042" && UsageLedger.money(1.5) == "$1.50", "money formatting")
+        // Nib's service
+        let configJSON = Data(#"{"service":"nib","models":["gpt-4o-mini"],"defaultModel":"gpt-4o-mini","transcription":{"enabled":false,"model":"","maxSeconds":0},"limits":{"requestsPerDay":10,"tokensPerDay":100,"maxInputChars":5,"maxOutputTokens":5},"paused":true,"message":"Back soon"}"#.utf8)
+        let decodedConfig = try? JSONDecoder().decode(ServiceConfig.self, from: configJSON)
+        check(decodedConfig?.isPaused == true && decodedConfig?.message == "Back soon"
+              && decodedConfig?.summary == "gpt-4o-mini only · up to 10 requests a day · no voice", "service config decodes; summary")
+        check(ServiceConfig.fallback.summary == "gpt-5.6-luna, gpt-5.4-nano and gpt-4o-mini · up to 150 requests a day · no voice",
+              "fallback config summary (voice off unless the server turns it on)")
+        var withVoice = ServiceConfig.fallback
+        withVoice.transcription = ServiceConfig.Transcription(enabled: true, model: "gpt-4o-mini-transcribe", maxSeconds: 120)
+        let serviceURL = URL(string: "https://nib.example")!
+        let access = ServiceAccess(url: serviceURL, token: "nib_t", config: .fallback)
+        var service = AIRequestSettings(openAIKey: "", openRouterKey: "", defaultModel: "anthropic/claude-sonnet-5",
+                                        modelOverrides: ["translateEs": "gpt-4o-mini"], temperature: 0.3, maxTokens: 1_000,
+                                        additionalContext: "", accessMode: .service, service: access)
+        check(service.canRun && !service.hasAnyKey, "the service runs without keys")
+        check(service.model(for: rewrite) == "gpt-5.6-luna" && service.model(for: command("translate-es-formal")!) == "gpt-4o-mini",
+              "service: a default it doesn't offer becomes its default; an offered override stays")
+        let serviceRoute = try? AIClient.route(model: "gpt-4o-mini", settings: service)
+        check(serviceRoute?.provider == NibService.name && serviceRoute?.url.absoluteString == "https://nib.example/v1/chat"
+              && serviceRoute?.key == "nib_t", "service route")
+        let serviceRequest = try? AIClient.makeRequest(command: rewrite, text: "hi", settings: service)
+        check(serviceRequest?.value(forHTTPHeaderField: "Authorization") == "Bearer nib_t"
+              && serviceRequest?.value(forHTTPHeaderField: NibService.clientHeader) != nil, "service request carries the token and client header")
+        let serviceReply = Data(#"{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":10,"completion_tokens":5,"cost":0.0001}}"#.utf8)
+        check(serviceRoute.flatMap { AIClient.usage(from: serviceReply, route: $0) }?.cost == 0.0001, "service cost comes from the reply")
+        check(AIClient.usageLabel(model: "gpt-4o-mini", viaService: true) == "gpt-4o-mini (Nib)"
+              && AIClient.usageLabel(model: "x", viaService: false) == "x", "service usage is labelled")
+        let limitReply = Data(#"{"error":{"code":"daily_requests","message":"You’ve used today’s free requests."}}"#.utf8)
+        func status(_ code: Int) -> HTTPURLResponse { HTTPURLResponse(url: serviceURL, statusCode: code, httpVersion: nil, headerFields: nil)! }
+        var parseError: String?
+        do { _ = try AIClient.parse(data: limitReply, response: status(429), provider: NibService.name) } catch { parseError = error.localizedDescription }
+        check(parseError == "You’ve used today’s free requests.", "service errors are shown as written")
+        check(ServiceError.from(data: Data(#"{"error":{"code":"invalid_token","message":"x"}}"#.utf8), response: status(401))?.isInvalidToken == true
+              && ServiceError.from(data: Data(), response: status(200)) == nil
+              && ServiceError.from(data: Data("oops".utf8), response: status(502))?.message.contains("error 502") == true,
+              "invalid token detected; 2xx is no error; bare errors get a message")
+        service.accessMode = .ownKeys
+        check(!service.canRun && service.model(for: rewrite) == "anthropic/claude-sonnet-5", "own keys need a key; models unrestricted")
+        let viaService = TranscriptionSettings(apiKey: "", model: "gpt-4o-mini-transcribe", language: "fa", vocabulary: "", service: access)
+        let serviceMultipart = AIClient.makeTranscriptionRequest(audio: Data([1]), fileName: "r.m4a", settings: viaService, seconds: 42.5, token: "nib_fresh")
+        let serviceBody = String(decoding: serviceMultipart.httpBody ?? Data(), as: UTF8.self)
+        check(serviceMultipart.url?.absoluteString == "https://nib.example/v1/transcribe"
+              && serviceMultipart.value(forHTTPHeaderField: "Authorization") == "Bearer nib_fresh"
+              && serviceBody.contains("name=\"duration_seconds\"\r\n\r\n42.5") && serviceBody.contains("name=\"language\"\r\n\r\nfa"),
+              "service transcription request")
+        check(!bodyText.contains("duration_seconds") && multipart.url?.host == "api.openai.com", "direct transcription goes to OpenAI without a duration")
+        check(AIClient.serviceVoiceProblem(config: withVoice, seconds: 60) == nil
+              && AIClient.serviceVoiceProblem(config: withVoice, seconds: 200)?.contains("2 minutes") == true
+              && AIClient.serviceVoiceProblem(config: .fallback, seconds: 1)?.contains("isn’t part") == true, "service voice limits")
+
         check(TextBridge_isMixed("سلام API"), "mixed Persian/Latin detected")
         check(!TextBridge_isMixed("hello"), "plain English not mixed")
 
@@ -205,9 +255,7 @@ enum SelfTest {
         let store = SettingsStore.shared
         let transcription = store.transcriptionSettings()
         let settings = store.requestSettings()
-        var code: Int32 = 0
-        let done = DispatchSemaphore(value: 0)
-        Task.detached {
+        return runBlocking {
             do {
                 let started = Date()
                 let transcript = try await AIClient.transcribe(fileURL: url, settings: transcription)
@@ -218,14 +266,25 @@ enum SelfTest {
                     maxTokens: AIClient.voiceMaxTokens(transcript: transcript, configured: settings.maxTokens),
                     requireComplete: true)
                 print("\(command.title) (\(settings.model(for: command)), \(String(format: "%.1fs", Date().timeIntervalSince(started))) total):\n\(output)")
+                return 0
             } catch {
                 FileHandle.standardError.write(Data("Error: \(error.localizedDescription)\n".utf8))
-                code = 1
+                return 1
             }
-            done.signal()
         }
-        done.wait()
-        return code
+    }
+
+    /// Runs async work from the command line. The main run loop keeps turning meanwhile, so the
+    /// client's main-actor steps (recording usage, storing a service token) can't deadlock.
+    private static func runBlocking(_ body: @escaping @Sendable () async -> Int32) -> Int32 {
+        final class Box: @unchecked Sendable { var code: Int32? }
+        let box = Box()
+        Task.detached {
+            let code = await body()
+            await MainActor.run { box.code = code }
+        }
+        while box.code == nil { RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05)) }
+        return box.code ?? 1
     }
 
     private static func complete(args: [String], index: Int) -> Int32 {
@@ -235,32 +294,32 @@ enum SelfTest {
         }
         let env = ProcessInfo.processInfo.environment
         let model = args.firstIndex(of: "--model").flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
-        // Without keys in the environment, use the ones saved in Nib.
+        // Without keys in the environment, use the keys and access mode saved in Nib.
         let saved = (env["OPENAI_API_KEY"] ?? env["OPENROUTER_API_KEY"]) == nil ? SettingsStore.shared.requestSettings() : nil
-        let settings = AIRequestSettings(
+        var settings = AIRequestSettings(
             openAIKey: env["OPENAI_API_KEY"] ?? saved?.openAIKey ?? "",
             openRouterKey: env["OPENROUTER_API_KEY"] ?? saved?.openRouterKey ?? "",
             defaultModel: model ?? PromptCatalog.shared.defaultModel, modelOverrides: [:],
             temperature: 0.3, maxTokens: 1_000, additionalContext: "")
+        if let saved {
+            settings.accessMode = saved.accessMode
+            settings.service = saved.service
+        }
         let input = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
-        var code: Int32 = 0
-        let done = DispatchSemaphore(value: 0)
-        Task.detached {
+        return runBlocking {
             do {
                 let started = Date()
                 let output = try await AIClient.run(command: command, text: input, settings: settings)
                 print(output)
-                FileHandle.standardError.write(Data(String(format: "[%@, %.2fs]\n",
-                    settings.defaultModel, Date().timeIntervalSince(started)).utf8))
+                let via = settings.usesService ? "\(settings.model(for: command)) via \(NibService.name)" : settings.defaultModel
+                FileHandle.standardError.write(Data(String(format: "[%@, %.2fs]\n", via, Date().timeIntervalSince(started)).utf8))
+                return 0
             } catch {
                 FileHandle.standardError.write(Data("Error: \(error.localizedDescription)\n".utf8))
-                code = 1
+                return 1
             }
-            done.signal()
         }
-        done.wait()
-        return code
     }
 }

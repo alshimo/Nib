@@ -55,12 +55,58 @@ final class SettingsStore: ObservableObject {
         static let voiceVocabulary = "voiceVocabulary"
         static let transcriptionModel = "transcriptionModel"
         static let languages = "languages"
+        static let accessMode = "accessMode"
+        static let serviceConfig = "serviceConfig"
     }
 
     static let transcriptionModels = ["gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"]
 
-    @Published var openAIKey: String { didSet { Keychain.set(openAIKey, for: "openai") } }
-    @Published var openRouterKey: String { didSet { Keychain.set(openRouterKey, for: "openrouter") } }
+    @Published var openAIKey: String { didSet { Keychain.set(openAIKey, for: "openai"); adoptOwnKeys() } }
+    @Published var openRouterKey: String { didSet { Keychain.set(openRouterKey, for: "openrouter"); adoptOwnKeys() } }
+
+    /// Nib's service or the user's own keys. Adding a key switches to own keys (see adoptOwnKeys).
+    @Published var accessMode: AccessMode {
+        didSet {
+            defaults.set(accessMode.rawValue, forKey: Key.accessMode)
+            if accessMode == .service { refreshServiceConfig() }
+        }
+    }
+    /// The anonymous token nib-server issued to this install; empty until the first request.
+    @Published var serviceToken: String { didSet { Keychain.set(serviceToken, for: "nib-service") } }
+    /// What the service offers, as last fetched (or the built-in fallback).
+    @Published var serviceConfig: ServiceConfig {
+        didSet { defaults.set(try? JSONEncoder().encode(serviceConfig), forKey: Key.serviceConfig) }
+    }
+    enum ServiceStatus: Equatable { case unknown, checking, online, unreachable(String) }
+    /// Whether the service answered the last config check. Runtime only.
+    @Published var serviceStatus: ServiceStatus = .unknown
+
+    var hasAnyKey: Bool { !openAIKey.isEmpty || !openRouterKey.isEmpty }
+    /// Models the user can pick right now: the service's list, or the whole catalog with own keys.
+    var availableModels: [String] { accessMode == .service ? serviceConfig.models : PromptCatalog.shared.models }
+    /// Voice needs the user's own OpenAI key unless the service says it includes transcription.
+    var voiceAvailable: Bool { accessMode == .ownKeys || serviceConfig.transcription.enabled }
+
+    /// A key that's just been added is meant to be used: leave the service for the user's own keys.
+    private func adoptOwnKeys() {
+        if accessMode == .service && hasAnyKey { accessMode = .ownKeys }
+    }
+
+    /// Fetches the service's current models and limits in the background (no-op while rendering snapshots).
+    func refreshServiceConfig() {
+        guard serviceStatus != .checking, !CommandLine.arguments.contains("--snapshot") else { return }
+        serviceStatus = .checking
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let config = try await NibService.fetchConfig()
+                await MainActor.run { self.serviceConfig = config; self.serviceStatus = .online }
+            } catch {
+                let reason = error.localizedDescription
+                await MainActor.run { self.serviceStatus = .unreachable(reason) }
+            }
+        }
+    }
     @Published var defaultModel: String { didSet { defaults.set(defaultModel, forKey: Key.defaultModel) } }
     @Published var temperature: Double { didSet { defaults.set(temperature, forKey: Key.temperature) } }
     @Published var maxTokens: Int { didSet { defaults.set(maxTokens, forKey: Key.maxTokens) } }
@@ -123,8 +169,16 @@ final class SettingsStore: ObservableObject {
     @Published var conflictingShortcuts: Set<String> = []
 
     private init() {
-        openAIKey = Keychain.get("openai")
-        openRouterKey = Keychain.get("openrouter")
+        let savedOpenAIKey = Keychain.get("openai")
+        let savedOpenRouterKey = Keychain.get("openrouter")
+        openAIKey = savedOpenAIKey
+        openRouterKey = savedOpenRouterKey
+        // Installs that already have a key keep using it; new ones start on the service.
+        accessMode = defaults.string(forKey: Key.accessMode).flatMap(AccessMode.init(rawValue:))
+            ?? (savedOpenAIKey.isEmpty && savedOpenRouterKey.isEmpty ? .service : .ownKeys)
+        serviceToken = Keychain.get("nib-service")
+        serviceConfig = defaults.data(forKey: Key.serviceConfig)
+            .flatMap { try? JSONDecoder().decode(ServiceConfig.self, from: $0) } ?? .fallback
         defaultModel = defaults.string(forKey: Key.defaultModel) ?? PromptCatalog.shared.defaultModel
         temperature = defaults.object(forKey: Key.temperature) as? Double ?? 0.3
         maxTokens = defaults.object(forKey: Key.maxTokens) as? Int ?? 1_000
@@ -168,12 +222,19 @@ final class SettingsStore: ObservableObject {
     func requestSettings() -> AIRequestSettings {
         AIRequestSettings(openAIKey: openAIKey, openRouterKey: openRouterKey, defaultModel: defaultModel,
                           modelOverrides: modelOverrides, temperature: temperature, maxTokens: maxTokens,
-                          additionalContext: additionalContext)
+                          additionalContext: additionalContext, accessMode: accessMode,
+                          service: serviceAccess)
     }
 
     func transcriptionSettings() -> TranscriptionSettings {
-        TranscriptionSettings(apiKey: openAIKey, model: transcriptionModel,
-                              language: voiceLanguage, vocabulary: voiceVocabulary)
+        TranscriptionSettings(apiKey: openAIKey,
+                              model: accessMode == .service ? serviceConfig.transcription.model : transcriptionModel,
+                              language: voiceLanguage, vocabulary: voiceVocabulary,
+                              service: accessMode == .service ? serviceAccess : nil)
+    }
+
+    private var serviceAccess: ServiceAccess {
+        ServiceAccess(url: NibService.baseURL, token: serviceToken, config: serviceConfig)
     }
 
     var launchAtLogin: Bool {

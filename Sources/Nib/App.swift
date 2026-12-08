@@ -52,7 +52,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &subscriptions)
 
         if !TextBridge.isTrusted { TextBridge.requestTrust() }
-        if !settings.requestSettings().hasAnyKey || settings.shortcuts.isEmpty { openSettings() }
+        if settings.accessMode == .service { settings.refreshServiceConfig() }
+        if !settings.requestSettings().canRun || settings.shortcuts.isEmpty { openSettings() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -104,6 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 // While recording, voice items finish the recording.
                 entry.isEnabled = !runner.isBusy || (runner.isRecording && command.isVoice)
+                if command.isVoice && !settings.voiceAvailable {
+                    entry.isEnabled = false
+                    entry.toolTip = "Voice needs your own OpenAI key (Settings → AI Models)."
+                }
                 menu.addItem(entry)
             }
         }

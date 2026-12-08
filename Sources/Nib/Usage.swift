@@ -174,6 +174,9 @@ struct UsageView: View {
     private var footnote: String {
         var text = "Since \(ledger.since.formatted(date: .abbreviated, time: .omitted)), counted on this Mac only. "
         text += "OpenRouter costs are what it charged; OpenAI costs are estimates from list prices."
+        if ledger.byModel.keys.contains(where: { $0.hasSuffix(" (Nib)") }) {
+            text += " Rows marked (Nib) ran on Nib’s free service and cost you nothing; the figure is what Nib paid."
+        }
         if ledger.total.unpricedRequests > 0 {
             text += " \(ledger.total.unpricedRequests) request\(ledger.total.unpricedRequests == 1 ? "" : "s") had no known price."
         }

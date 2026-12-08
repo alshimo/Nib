@@ -67,12 +67,16 @@ final class CommandRunner {
             return nil
         }
         let requestSettings = settings.requestSettings()
-        if needsOpenAI && requestSettings.openAIKey.isEmpty {
+        if needsOpenAI, requestSettings.usesService, !requestSettings.service.config.transcription.enabled {
+            indicator.show(.failed(AIClient.serviceVoiceProblem(config: requestSettings.service.config, seconds: 0) ?? ""))
+            return nil
+        }
+        if needsOpenAI && !requestSettings.usesService && requestSettings.openAIKey.isEmpty {
             indicator.show(.failed("Voice needs an OpenAI API key (OpenRouter can’t transcribe audio). Add one in Nib Settings."))
             return nil
         }
-        guard requestSettings.hasAnyKey else {
-            indicator.show(.failed("Add an OpenAI or OpenRouter API key in Nib Settings."))
+        guard requestSettings.canRun else {
+            indicator.show(.failed("Add an OpenAI or OpenRouter API key in Nib Settings, or switch to Nib’s free service."))
             return nil
         }
         guard let context = TextBridge.inspectFrontmost() else {

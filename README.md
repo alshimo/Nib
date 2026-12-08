@@ -2,6 +2,8 @@
 
 A native macOS menu-bar app for rewriting text in place. Select text anywhere, press a shortcut, and Nib replaces the selection with the result. While it works, a small glass indicator floats next to the selection and your app keeps focus.
 
+It works out of the box on **Nib's free service** (a few models, a daily allowance, no voice), or on your own OpenAI/OpenRouter key for every model and feature with no limits. Nothing is logged either way.
+
 Includes voice (speak and get it typed as a translation into any of your languages, a polished message, a reply, or an edit), rewrite (natural, workplace, corporate, friendly, shorter, funnier), translate and show-a-translation commands for every language in your list (English, Spanish and Persian by default; add or remove any in Settings → Languages, plus casual English and formal Spanish variants), positive or negative replies, and transforms (summarize, bullets, key points, questions, improvements, expand, title).
 
 ## Install
@@ -44,9 +46,20 @@ scripts/release.sh 0.2.0
 
 This bumps the version, builds for Apple Silicon and Intel, packages `Nib.dmg`, `Nib.pkg` and `Nib.zip` (`scripts/package.sh`), publishes them on GitHub Releases with the commit subjects since the last release as release notes, updates the Homebrew cask in [alshimo/homebrew-tap](https://github.com/alshimo/homebrew-tap), and finally pushes a new `appcast.xml`, the feed installed copies check for updates.
 
+## Nib's free service and your own keys
+
+Settings → AI Models → **Access** chooses how commands run:
+
+- **Nib's free service** (the default on a fresh install): no account or key, and the key fields are hidden. Requests go to [nib-server](https://github.com/alshimo/nib-server), a small service on Vercel that forwards them to OpenAI with Nib's own key. The server decides what the free service includes and the app only displays it: a short list of models (anything else is refused server-side), a daily allowance per install (requests and tokens), a character limit per request, and whether voice is on (off by default; voice commands are disabled in the menu and Commands, and the server refuses transcription too). When an allowance runs out, the command fails with a message saying so and when it resets (midnight UTC). The service can be paused remotely, in which case Settings shows why.
+- **My own API keys**: every model in the list, voice with 5-minute recordings, no limits; you pay OpenAI/OpenRouter directly.
+
+The service identifies an install with an anonymous token it issues on first use (`POST /v1/install`, kept in the Keychain) and registers again if the service stops recognizing it. `defaults write com.alshimo.nib serviceURL http://localhost:8787` points the app at a local `wrangler dev`; the deployed URL is `NibService.defaultURL` in `Sources/Nib/NibService.swift`.
+
 ## Privacy
 
-Nib has no server. Your text and voice go straight from your Mac to the provider you chose (OpenAI or OpenRouter) with your own API key; there is no account, analytics, crash reporting or intermediary, so nothing you select, say or type is visible to anyone but that provider. Keys live in the macOS Keychain, usage counts (Settings → AI Models → Usage) stay on the Mac, and voice recordings are deleted right after transcription. The only other connection is to GitHub for update checks. OpenRouter reports the exact cost of each request; for direct OpenAI requests the cost shown is an estimate from the `pricing` table in `Resources/prompts.json` (USD per 1M tokens) and `transcriptionPricingPerMinute`, which are list prices and need updating when OpenAI changes them.
+Nothing is logged, under any circumstances.
+
+With your own key, your text and voice go straight from your Mac to OpenAI or OpenRouter; no Nib server is in the path. With Nib's free service, requests pass through nib-server, which forwards them to OpenAI and keeps nothing: no text, no audio, no logs (Workers Logs is off in its config), no account. It stores only a hash of the install token and the day's request and token counts, so the free allowance is shared fairly; the code is public. Nib has no analytics or crash reporting, so nothing you select, say or type is visible to anyone but OpenAI/OpenRouter. Keys live in the macOS Keychain, usage counts (Settings → AI Models → Usage) stay on the Mac, and voice recordings are deleted right after transcription. The only other connection is to GitHub for update checks. OpenRouter reports the exact cost of each request; for direct OpenAI requests the cost shown is an estimate from the `pricing` table in `Resources/prompts.json` (USD per 1M tokens) and `transcriptionPricingPerMinute`, which are list prices and need updating when OpenAI changes them. Usage rows marked `(Nib)` ran on the service and cost the user nothing.
 
 Updates use [Sparkle](https://sparkle-project.org). Every update and the feed itself are signed with an EdDSA key stored in your login Keychain (account `nib`); Nib refuses anything not signed with it. **Back the key up**: if it's lost, installed copies can't receive updates any more.
 
@@ -60,7 +73,7 @@ Updates use [Sparkle](https://sparkle-project.org). Every update and the feed it
 ## First run
 
 1. Allow **Nib** in System Settings → Privacy & Security → Accessibility.
-2. Open Nib Settings (menu-bar nib icon → Settings…). Under **AI Models**, add an OpenAI and/or OpenRouter key. Keys are stored in the Keychain.
+2. Open Nib Settings (menu-bar nib icon → Settings…). Nib's free service is on by default; under **AI Models**, add an OpenAI and/or OpenRouter key instead for every model and no limits. Keys are stored in the Keychain.
 3. Under **Commands**, click a shortcut field and press keys. Esc cancels; ⌫ clears. If a row says the shortcut is taken, another app already owns it.
 4. Optional: under **Context**, describe yourself, your team and your terminology. This is sent with every request.
 
@@ -75,7 +88,7 @@ Press a voice shortcut, speak (any language, mixing Persian and English is fine)
 | Voice Reply | Select the message you're replying to | Your spoken reply (or instructions for it) as a polished reply, copied to the clipboard |
 | Voice Edit | Select the text to change | The selection, rewritten as you asked |
 
-Voice needs an OpenAI key (OpenRouter can't transcribe) and microphone access. Settings → **Voice** sets the spoken-language hint, the transcription model and a vocabulary of names to spell correctly. If you speak whole English messages, set the language to **Detect automatically**: a Persian hint transcribes English speech into Persian.
+Voice needs microphone access and your own OpenAI key (OpenRouter can't transcribe; Nib's free service doesn't include voice unless its server turns it on). Settings → **Voice** sets the spoken-language hint, the transcription model and a vocabulary of names to spell correctly. If you speak whole English messages, set the language to **Detect automatically**: a Persian hint transcribes English speech into Persian.
 
 ## Show commands
 
@@ -85,7 +98,7 @@ Voice needs an OpenAI key (OpenRouter can't transcribe) and microphone access. S
 
 1. Reads the selection through Accessibility. If that's empty (Slack and other Electron apps) or it's mixed Persian/English for a translation command, it sends a real ⌘C instead, then restores your clipboard.
 2. Shows the indicator below the selection, or next to the pointer if the selection's position isn't available. Esc cancels.
-3. Calls the model. GPT models use your OpenAI key when it's set; everything else goes through OpenRouter.
+3. Calls the model: through Nib's service, or with your own keys (GPT models use your OpenAI key when it's set; everything else goes through OpenRouter).
 4. If the same app and window still have focus, pastes with ⌘V and restores your previous clipboard. Otherwise it shows the result with a Copy button.
 
 ## Prompts
