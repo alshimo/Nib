@@ -21,6 +21,50 @@ enum Vocabulary {
     }
 
     static func join(_ terms: [String]) -> String { terms.joined(separator: ", ") }
+
+    /// Rejoins one-word terms that the transcription split apart or hyphenated, such as
+    /// "post gres QL" or "Postgre-SQL" for "PostgreSQL". Only runs of two or three pieces are joined, and only
+    /// when their letters spell the term exactly, so ordinary words are never touched. Similar-sounding
+    /// mishearings are left to the AI step, which sees the vocabulary and the context.
+    static func joinSplitTerms(in text: String, terms: [String]) -> String {
+        func key(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        var targets: [String: String] = [:]
+        for term in terms where !term.contains(where: \.isWhitespace) {
+            let k = key(term)
+            if k.count >= 4 { targets[k] = term }
+        }
+        guard !targets.isEmpty,
+              let wordPattern = try? NSRegularExpression(pattern: "[\\p{L}\\p{N}]+") else { return text }
+        let ns = text as NSString
+        let words = wordPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+        let separator = CharacterSet(charactersIn: " -\u{2010}\u{2011}")
+
+        var result = ""
+        var cursor = 0
+        var i = 0
+        while i < words.count {
+            var matched: (count: Int, term: String)?
+            for count in [3, 2] where i + count <= words.count {
+                let run = words[i..<(i + count)]
+                let gapsOK = zip(run, run.dropFirst()).allSatisfy { a, b in
+                    let gap = ns.substring(with: NSRange(location: a.upperBound, length: b.location - a.upperBound))
+                    return !gap.isEmpty && gap.unicodeScalars.allSatisfy(separator.contains)
+                }
+                guard gapsOK else { continue }
+                let joined = run.map { ns.substring(with: $0) }.joined()
+                if let term = targets[key(joined)] { matched = (count, term); break }
+            }
+            if let matched {
+                let first = words[i], last = words[i + matched.count - 1]
+                result += ns.substring(with: NSRange(location: cursor, length: first.location - cursor)) + matched.term
+                cursor = last.upperBound
+                i += matched.count
+            } else {
+                i += 1
+            }
+        }
+        return result + ns.substring(from: cursor)
+    }
 }
 
 struct VocabularyEditor: View {

@@ -190,11 +190,13 @@ final class CommandRunner {
                 if command.action == "voiceTranslate" {
                     return try await AIClient.runVoiceTranslation(
                         command: command, transcript: transcript, selectedText: recording.selectedText,
+                        vocabulary: transcription.vocabulary,
                         settings: requestSettings)
                 }
                 return try await AIClient.run(
                     command: command,
-                    text: AIClient.voiceInput(transcript: transcript, selectedText: recording.selectedText),
+                    text: AIClient.voiceInput(transcript: transcript, selectedText: recording.selectedText,
+                                              vocabulary: transcription.vocabulary),
                     settings: requestSettings,
                     maxTokens: AIClient.voiceMaxTokens(transcript: transcript, configured: requestSettings.maxTokens),
                     requireComplete: true)

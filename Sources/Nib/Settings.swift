@@ -191,8 +191,8 @@ final class SettingsStore: ObservableObject {
         modelOverrides = defaults.dictionary(forKey: Key.modelOverrides) as? [String: String] ?? [:]
         let savedVoiceLanguage = defaults.string(forKey: Key.voiceLanguage) ?? "fa"
         voiceLanguage = savedVoiceLanguage
-        voiceVocabulary = defaults.string(forKey: Key.voiceVocabulary)
-            ?? "Rechat, CRM, API, Slack, GitLab, backend, frontend, PostgreSQL, OAuth, SSO"
+        // Starts empty: the vocabulary is the user's own names and terms.
+        voiceVocabulary = defaults.string(forKey: Key.voiceVocabulary) ?? ""
         transcriptionModel = defaults.string(forKey: Key.transcriptionModel) ?? "gpt-4o-transcribe"
         var savedShortcuts = defaults.data(forKey: Key.shortcuts)
             .flatMap { try? JSONDecoder().decode([String: Shortcut].self, from: $0) } ?? [:]
@@ -227,7 +227,7 @@ final class SettingsStore: ObservableObject {
     func requestSettings() -> AIRequestSettings {
         AIRequestSettings(openAIKey: openAIKey, openRouterKey: openRouterKey, defaultModel: defaultModel,
                           modelOverrides: modelOverrides, temperature: temperature, maxTokens: maxTokens,
-                          additionalContext: additionalContext, accessMode: accessMode,
+                          additionalContext: additionalContext, vocabulary: voiceVocabulary, accessMode: accessMode,
                           service: serviceAccess)
     }
 

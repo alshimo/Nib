@@ -113,8 +113,24 @@ enum SelfTest {
         check(!ResultCard(text: "Please send the contract to Ali (علی) today.", title: "").isRightToLeft, "English with one Persian word is LTR")
 
         // Vocabulary
-        check(Vocabulary.parse(" Rechat, CRM;crm\nSlack ,, ") == ["Rechat", "CRM", "Slack"], "vocabulary parse trims, splits, dedupes")
+        check(Vocabulary.parse(" Acme, CRM;crm\nSlack ,, ") == ["Acme", "CRM", "Slack"], "vocabulary parse trims, splits, dedupes")
+        let vocab = ["Rekord", "PostgreSQL", "Google Meet", "API"]
+        check(Vocabulary.joinSplitTerms(in: "Send it to re kord and re-Kord, then post gres QL.", terms: vocab)
+              == "Send it to Rekord and Rekord, then PostgreSQL.", "split vocabulary terms are rejoined")
+        check(Vocabulary.joinSplitTerms(in: "a pi, re cord, re, kord, google meet", terms: vocab)
+              == "a pi, re cord, re, kord, google meet", "short terms, near misses and punctuated words are left alone")
+        check(Vocabulary.joinSplitTerms(in: "ری‌چت با re kord", terms: vocab) == "ری‌چت با Rekord", "rejoins inside mixed-script text")
         check(Vocabulary.join(["A", "B"]) == "A, B", "vocabulary join")
+        check(catalog.vocabularyRule(for: " ").isEmpty, "no vocabulary rule without terms")
+        var withVocabulary = settings
+        withVocabulary.vocabulary = "Acme; Zentrix"
+        let translated = try? AIClient.makeRequest(command: command("translate-en")!, text: "سلام", settings: withVocabulary)
+        let translatedBody = translated.flatMap { String(data: $0.httpBody ?? Data(), encoding: .utf8) } ?? ""
+        check(translatedBody.contains("spelled exactly the way they want them: Acme, Zentrix.")
+              && translatedBody.contains("including translations"), "vocabulary reaches text commands and translations")
+        let plain = try? AIClient.makeRequest(command: command("translate-en")!, text: "سلام", settings: settings)
+        check(!(plain.flatMap { String(data: $0.httpBody ?? Data(), encoding: .utf8) } ?? "x").contains("Vocabulary:"),
+              "no vocabulary rule when the list is empty")
 
         // Voice
         let voiceCommands = commands.filter(\.isVoice)
@@ -139,10 +155,19 @@ enum SelfTest {
         let input = AIClient.voiceInput(transcript: "say yes", selectedText: "Can you join?")
         check(input == #"{"selected_text":"Can you join?","speech_transcript":"say yes"}"#, "voice input JSON")
         check(!AIClient.voiceInput(transcript: "hi", selectedText: nil).contains("selected_text"), "no selected_text when absent")
+        check(AIClient.voiceInput(transcript: "hi", selectedText: nil, vocabulary: "Acme;CRM")
+              == #"{"speech_transcript":"hi","vocabulary":"Acme, CRM"}"#, "voice input carries the vocabulary")
+        check(!AIClient.voiceInput(transcript: "hi", selectedText: nil, vocabulary: " ").contains("vocabulary"), "no vocabulary when empty")
+        check(["voice-translate-fa", "voice-message", "voice-reply", "voice-edit"].allSatisfy {
+            catalog.template(for: command($0)!)!.system.contains("sounds like one of these terms")
+        }, "voice prompts use the vocabulary")
         check(AIClient.voiceMaxTokens(transcript: String(repeating: "a", count: 100), configured: 1_000) == 2_098,
               "voice token budget grows with transcript")
-        let persian = TranscriptionSettings(apiKey: "k", model: "gpt-4o-transcribe", language: "fa", vocabulary: "Rechat, CRM")
-        check(persian.prompt().hasPrefix("تمام گفتار") && persian.prompt().hasSuffix("Rechat, CRM"), "Persian transcription prompt + vocabulary")
+        let persian = TranscriptionSettings(apiKey: "k", model: "gpt-4o-transcribe", language: "fa", vocabulary: "Acme, CRM")
+        check(persian.prompt().hasPrefix("تمام گفتار") && persian.prompt().contains("املای انگلیسی")
+              && persian.prompt().hasSuffix("Acme, CRM."), "Persian transcription prompt + vocabulary")
+        let english = TranscriptionSettings(apiKey: "k", model: "gpt-4o-transcribe", language: "en", vocabulary: " Acme ,, ")
+        check(english.prompt().hasSuffix("spell them exactly like this: Acme."), "vocabulary is introduced as spellings")
         let auto = TranscriptionSettings(apiKey: "k", model: "whisper-1", language: "", vocabulary: "")
         check(auto.prompt().hasPrefix("Transcribe all"), "default transcription prompt")
         let multipart = AIClient.makeTranscriptionRequest(audio: Data([1, 2, 3]), fileName: "r.m4a", settings: auto)

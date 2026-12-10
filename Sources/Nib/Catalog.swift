@@ -63,6 +63,10 @@ struct PromptCatalog: Codable {
     let templates: [String: PromptTemplate]
     /// Transcription hints keyed by language code ("fa"), with a "default".
     var transcriptionPrompts: [String: String]? = nil
+    /// Lead-in for the user's vocabulary in the transcription prompt, keyed like `transcriptionPrompts`.
+    var transcriptionVocabulary: [String: String]? = nil
+    /// Added to every command's system prompt when the user has a vocabulary; `{terms}` is the list.
+    var vocabularyRule: String? = nil
 
     static let shared: PromptCatalog = {
         guard let url = Bundle.main.url(forResource: "prompts", withExtension: "json") else {
@@ -124,6 +128,13 @@ struct PromptCatalog: Codable {
     }
 
     /// The rules that end the system prompt for this template and source text.
+    /// The vocabulary instruction for these terms, or empty when there are none.
+    func vocabularyRule(for vocabulary: String) -> String {
+        let terms = Vocabulary.parse(vocabulary)
+        guard !terms.isEmpty, let rule = vocabularyRule else { return "" }
+        return rule.replacingOccurrences(of: "{terms}", with: Vocabulary.join(terms))
+    }
+
     func styleRule(for template: PromptTemplate, text: String) -> String {
         let lines = text.components(separatedBy: .newlines).count
         guard template.keepLineBreaks == true, lines > 1, let rule = lineBreakRule else { return outputStyleRule }

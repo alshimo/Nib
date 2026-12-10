@@ -10,6 +10,8 @@ struct AIRequestSettings {
     var temperature: Double
     var maxTokens: Int
     var additionalContext: String
+    /// The user's names and terms (comma-separated), spelled their way in every command's output.
+    var vocabulary: String = ""
     var accessMode: AccessMode = .ownKeys
     var service: ServiceAccess = ServiceAccess(url: NibService.defaultURL, token: "", config: .fallback)
 
@@ -54,12 +56,15 @@ enum AIClient {
         template: PromptTemplate,
         styleRule: String,
         text: String,
-        additionalContext: String
+        additionalContext: String,
+        vocabularyRule: String = ""
     ) -> [[String: String]] {
         let context = additionalContext.trimmingCharacters(in: .whitespacesAndNewlines)
-        let system = context.isEmpty
-            ? "\(template.system)\n\n\(styleRule)"
-            : "\(template.system)\n\nAdditional user context:\n\(context)\n\n\(styleRule)"
+        var parts = [template.system]
+        if !context.isEmpty { parts.append("Additional user context:\n\(context)") }
+        if !vocabularyRule.isEmpty { parts.append(vocabularyRule) }
+        parts.append(styleRule)
+        let system = parts.joined(separator: "\n\n")
         let user = template.user.contains("{text}")
             ? template.user.replacingOccurrences(of: "{text}", with: text)
             : "\(template.user.trimmingCharacters(in: .whitespacesAndNewlines))\n\n<source_text>\n\(text)\n</source_text>"
@@ -129,7 +134,8 @@ enum AIClient {
                                         maxTokens: maxTokens ?? settings.maxTokens)
         body["model"] = route.model
         body["messages"] = buildMessages(template: template, styleRule: catalog.styleRule(for: template, text: text),
-                                         text: text, additionalContext: settings.additionalContext)
+                                         text: text, additionalContext: settings.additionalContext,
+                                         vocabularyRule: catalog.vocabularyRule(for: settings.vocabulary))
 
         var request = URLRequest(url: route.url, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -276,16 +282,23 @@ struct TranscriptionSettings {
     func prompt(catalog: PromptCatalog = .shared) -> String {
         let prompts = catalog.transcriptionPrompts ?? [:]
         let base = prompts[language] ?? prompts["default"] ?? ""
-        let terms = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
-        return terms.isEmpty ? base : "\(base) \(terms)"
+        let terms = Vocabulary.parse(vocabulary)
+        guard !terms.isEmpty else { return base }
+        let leads = catalog.transcriptionVocabulary ?? [:]
+        let lead = leads[language] ?? leads["default"] ?? ""
+        let list = Vocabulary.join(terms) + "."
+        return [base, lead, list].filter { !$0.isEmpty }.joined(separator: " ")
     }
 }
 
 extension AIClient {
     /// The user message for voice commands: JSON keeps the selected text apart from what was said.
-    static func voiceInput(transcript: String, selectedText: String?) -> String {
+    /// - Parameter vocabulary: the user's terms, so the model can fix ones the transcription misheard.
+    static func voiceInput(transcript: String, selectedText: String?, vocabulary: String = "") -> String {
         var payload = ["speech_transcript": transcript]
         if let selectedText, !selectedText.isEmpty { payload["selected_text"] = selectedText }
+        let terms = Vocabulary.parse(vocabulary)
+        if !terms.isEmpty { payload["vocabulary"] = Vocabulary.join(terms) }
         let data = (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(data: data, encoding: .utf8) ?? transcript
     }
@@ -305,8 +318,8 @@ extension AIClient {
     /// Runs a voice translation and, if the result looks shortened, asks once more for the full text,
     /// keeping whichever answer is longer.
     static func runVoiceTranslation(command: NibCommand, transcript: String, selectedText: String?,
-                                    settings: AIRequestSettings) async throws -> String {
-        let input = voiceInput(transcript: transcript, selectedText: selectedText)
+                                    vocabulary: String = "", settings: AIRequestSettings) async throws -> String {
+        let input = voiceInput(transcript: transcript, selectedText: selectedText, vocabulary: vocabulary)
         let maxTokens = voiceMaxTokens(transcript: transcript, configured: settings.maxTokens)
         let first = try await run(command: command, text: input, settings: settings, maxTokens: maxTokens, requireComplete: true)
         guard looksShortened(transcript: transcript, output: first) else { return first }
@@ -394,7 +407,8 @@ extension AIClient {
             let detail = (json?["error"] as? [String: Any])?["message"] as? String ?? ""
             throw AIError("OpenAI transcription error \(http.statusCode)\(detail.isEmpty ? "" : ": \(detail.prefix(300))")")
         }
-        let text = (json?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let heard = (json?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let text = Vocabulary.joinSplitTerms(in: heard, terms: Vocabulary.parse(settings.vocabulary))
         guard !text.isEmpty else { throw AIError("No speech was recognized. Try again, a bit closer to the mic.") }
         let cost = transcriptionCost(model: settings.model, seconds: seconds)
         let label = usageLabel(model: settings.model, viaService: settings.usesService)

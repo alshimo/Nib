@@ -690,7 +690,7 @@ private struct VoicePage: View {
 
             Section {
                 SettingLabel(symbol: "character.book.closed.fill", tint: .brown, title: "Vocabulary",
-                             subtitle: "Words Nib should always spell your way: names, products, company terms and jargon.")
+                             subtitle: "Words Nib should always spell your way, in every command, typed or spoken, and in every language: names, products, company terms and jargon.")
                 VocabularyEditor(text: $settings.voiceVocabulary)
             } footer: {
                 FormFooter("The written result uses the Voice model from Commands (or your default model). Recordings stop after 5 minutes and are deleted right after transcription.")
