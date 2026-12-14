@@ -4,18 +4,22 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 0.5.2</title>
-      <pubDate>Thu, 10 Dec 2026 22:41:36 +0000</pubDate>
-      <sparkle:version>13</sparkle:version>
-      <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
+      <title>Nib 1.0.1</title>
+      <pubDate>Mon, 14 Dec 2026 14:47:11 +0000</pubDate>
+      <sparkle:version>14</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v0.5.2</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Vocabulary now spells your names and terms your way in every command and translation, and new installs start with an empty list</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v0.5.2/Nib.zip" type="application/octet-stream" sparkle:edSignature="rVYeIBNLrtaq2Uhp/82PnWb4ldGPCB0t5JKe9+pmGhq0Wmp9+il2fy+eC5fSpGvlhaM+ow7Km24hKH20YruAAw==" length="4046467"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.1</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Nib is now signed and notarized by Apple, so it opens without the Privacy &amp; Security workaround</li>
+<li>Use xAI (Grok) with your own key, alongside OpenAI and OpenRouter, for text and voice</li>
+<li>Each provider’s key is saved separately, so switching back needs no re-entry</li>
+<li>Fixed Settings appearing frozen when Nib was opened again from Finder or the Dock</li>
+<li>Better voice replies, dictation and spoken-translation results</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.1/Nib.zip" type="application/octet-stream" sparkle:edSignature="5kPklySl2PxVMS8lspAJpISTXQjqyl01zRyyovbbHDc7n1WfxAi2gyNp8YLCSQDHg4VkESSELIoOI7eJxEmaBA==" length="4283679"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 32rDHb9hfzznKsAvhnjKEgnwMbMZxdcQJhG0uhxgqwWfEAj6KJjXhgFkLt5Iu/4skFt7Pi7XEKvoyyje2MwMCw==
-length: 1105
+edSignature: 67ur4BE5g4iSj9Q0fC9D6WnhsZl0x5AALbP4PXxObCQFpnbBxm/Yc2zbFWY3EMdrSjBcB6vscGPAA0ZpeWe3Cw==
+length: 1423
 -->
