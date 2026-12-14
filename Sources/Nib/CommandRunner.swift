@@ -60,23 +60,23 @@ final class CommandRunner {
 
     // MARK: Shared checks
 
-    private func preflight(needsOpenAI: Bool) -> (AIRequestSettings, TargetContext)? {
+    private func preflight(needsVoice: Bool) -> (AIRequestSettings, TargetContext)? {
         guard TextBridge.isTrusted else {
             TextBridge.requestTrust()
             indicator.show(.failed("Nib needs Accessibility access. Allow it in System Settings, then try again."))
             return nil
         }
         let requestSettings = settings.requestSettings()
-        if needsOpenAI, requestSettings.usesService, !requestSettings.service.config.transcription.enabled {
+        if needsVoice, requestSettings.usesService, !requestSettings.service.config.transcription.enabled {
             indicator.show(.failed(AIClient.serviceVoiceProblem(config: requestSettings.service.config, seconds: 0) ?? ""))
             return nil
         }
-        if needsOpenAI && !requestSettings.usesService && requestSettings.openAIKey.isEmpty {
-            indicator.show(.failed("Voice needs an OpenAI API key (OpenRouter can’t transcribe audio). Add one in Nib Settings."))
+        if needsVoice && !requestSettings.usesService && !requestSettings.provider.config.supportsVoice {
+            indicator.show(.failed(AIClient.voiceUnsupportedMessage(requestSettings.provider.config)))
             return nil
         }
         guard requestSettings.canRun else {
-            indicator.show(.failed("Add an OpenAI or OpenRouter API key in Nib Settings, or switch to Nib’s free service."))
+            indicator.show(.failed(requestSettings.provider.config.missingKeyMessage))
             return nil
         }
         guard let context = TextBridge.inspectFrontmost() else {
@@ -93,7 +93,7 @@ final class CommandRunner {
     // MARK: Text commands
 
     private func startText(_ command: NibCommand) {
-        guard let (requestSettings, context) = preflight(needsOpenAI: false) else { return }
+        guard let (requestSettings, context) = preflight(needsVoice: false) else { return }
         state = .busy
         let (symbol, tint) = style(command)
         indicator.show(.working(command.processingMessage), anchor: context.anchor, symbol: symbol, tint: tint)
@@ -118,7 +118,7 @@ final class CommandRunner {
     // MARK: Voice commands
 
     private func startVoice(_ command: NibCommand) {
-        guard let (_, context) = preflight(needsOpenAI: true) else { return }
+        guard let (_, context) = preflight(needsVoice: true) else { return }
         state = .busy
         let (symbol, tint) = style(command)
         beginEscapeCapture()

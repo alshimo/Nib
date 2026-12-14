@@ -115,7 +115,7 @@ private struct GeneralPage: View {
                             if settings.accessMode == .service {
                                 StatusPill(title: "Nib’s service", ok: !settings.serviceConfig.isPaused)
                             } else {
-                                StatusPill(title: "API key", ok: settings.hasAnyKey)
+                                StatusPill(title: "\(settings.provider.config.shortName) key", ok: settings.hasActiveKey)
                             }
                             StatusPill(title: shortcutSummary, ok: !settings.shortcuts.isEmpty)
                         }
@@ -138,7 +138,7 @@ private struct GeneralPage: View {
 
             Section {
                 ChecklistRow(done: settings.requestSettings().canRun, title: "Choose how Nib runs",
-                             detail: "Nib’s free service works out of the box with a few models and a daily allowance. Your own OpenAI or OpenRouter key unlocks every model and feature; you pay them directly, usually a fraction of a cent per command.",
+                             detail: "Nib’s free service works out of the box with a few models and a daily allowance. Your own OpenAI or xAI (Grok) key adds voice and removes the limits; you pay the provider directly, usually a fraction of a cent per command.",
                              action: "AI Models") { router.page = .ai }
                 ChecklistRow(done: trusted, title: "Allow Accessibility",
                              detail: "So Nib can read what you selected and paste the result back.",
@@ -163,12 +163,13 @@ private struct GeneralPage: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Nothing is logged, under any circumstances.")
                             .font(.system(size: 13, weight: .semibold))
-                        Text("With your own API key, your text and voice go straight from this Mac to OpenAI or OpenRouter; no Nib server is in the path. With Nib’s free service, requests go through a Nib server that forwards them to OpenAI and keeps nothing: no text, no audio, no logs, no account. It holds only an anonymous install token and today’s request count, so the free allowance is shared fairly. Nib has no analytics or crash reporting, so no one, including Nib’s developer, can see what you select, say or type. Keys stay in your macOS Keychain, usage counts stay in this app, and voice recordings are deleted right after transcription. The only other connection is to GitHub, to check for updates.")
+                        Text("With your own API key, your text and voice go straight from this Mac to the provider you chose (OpenAI, xAI or OpenRouter); no Nib server is in the path. With Nib’s free service, requests go through a Nib server that forwards them to OpenAI and keeps nothing: no text, no audio, no logs, no account. It holds only an anonymous install token and today’s request count, so the free allowance is shared fairly. Nib has no analytics or crash reporting, so no one, including Nib’s developer, can see what you select, say or type. Keys stay in your macOS Keychain, usage counts stay in this app, and voice recordings are deleted right after transcription. The only other connection is to GitHub, to check for updates.")
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 12) {
                             Link("OpenAI data policy", destination: URL(string: "https://platform.openai.com/docs/guides/your-data")!)
-                            Link("OpenRouter privacy", destination: URL(string: "https://openrouter.ai/docs/features/privacy-and-logging")!)
+                            Link("xAI privacy", destination: ProviderConfig.xAI.privacyURL)
+                            Link("OpenRouter privacy", destination: ProviderConfig.openRouter.privacyURL)
                             Link("App source", destination: URL(string: "https://github.com/alshimo/Nib")!)
                             Link("Service source", destination: NibService.sourceURL)
                         }
@@ -179,7 +180,7 @@ private struct GeneralPage: View {
             } header: {
                 Text("Privacy")
             } footer: {
-                FormFooter("What OpenAI or OpenRouter does with requests is governed by its own policy; both offer no-training settings. The service’s code is public, so you can check what it keeps.")
+                FormFooter("What your provider does with requests is governed by its own policy. The service’s code is public, so you can check what it keeps.")
             }
 
             Section {
@@ -344,46 +345,25 @@ private struct AIPage: View {
     var body: some View {
         Form {
             Section {
-                Picker(selection: $settings.accessMode) {
-                    Text("Nib’s free service").tag(AccessMode.service)
-                    Text("My own API keys").tag(AccessMode.ownKeys)
-                } label: {
-                    SettingLabel(symbol: "key.fill", tint: .green, title: "Run commands with",
+                HStack(spacing: 12) {
+                    SettingLabel(symbol: "server.rack", tint: .green, title: "AI Provider",
                                  subtitle: settings.accessMode == .service
-                                    ? "Choose “My own API keys” to enter a key."
-                                    : "Your keys are used for everything; the service is never contacted.")
+                                    ? "No key needed. Choose a provider to use your own API key."
+                                    : "Text commands\(provider.supportsVoice ? " and voice" : "") use \(provider.shortName) with your key. Nothing else is contacted.")
+                    Spacer(minLength: 12)
+                    providerMenu
                 }
-                .pickerStyle(.radioGroup)
+                if settings.accessMode == .ownKeys {
+                    ProviderKeyRow(provider: provider)
+                    KeyGuide(provider: provider.shortName, note: provider.keyNote, steps: provider.setupSteps)
+                }
                 AccessSummary()
             } header: {
                 Text("Access")
             } footer: {
-                FormFooter("Nothing is logged under any circumstances. With your own keys, no Nib server is in the path at all. With Nib’s service, your request goes through a Nib server that forwards it to OpenAI and keeps nothing: no text, no audio, no logs, no account. It only counts today’s requests for an anonymous install token.")
-            }
-
-            if settings.accessMode == .ownKeys {
-            Section {
-                ProviderRow(name: "OpenAI", symbol: "circle.hexagongrid.fill", tint: .black,
-                            prompt: "sk-…", key: $settings.openAIKey,
-                            link: URL(string: "https://platform.openai.com/api-keys")!)
-                KeyGuide(provider: "OpenAI", note: "Needed for voice. GPT models use it directly.", steps: [
-                    ("Create an account", "platform.openai.com is separate from a ChatGPT subscription", "https://platform.openai.com/signup"),
-                    ("Add credit", "Billing → Add to credit balance; $5 lasts a long time", "https://platform.openai.com/settings/organization/billing/overview"),
-                    ("Create a key", "API keys → Create new secret key, then paste it above", "https://platform.openai.com/api-keys"),
-                ])
-                ProviderRow(name: "OpenRouter", symbol: "arrow.triangle.branch", tint: Brand.ink,
-                            prompt: "sk-or-…", key: $settings.openRouterKey,
-                            link: URL(string: "https://openrouter.ai/keys")!)
-                KeyGuide(provider: "OpenRouter", note: "One key for Claude, Gemini, DeepSeek, GPT and free models.", steps: [
-                    ("Sign in", "openrouter.ai, with Google, GitHub or email", "https://openrouter.ai/"),
-                    ("Add credits", "Credits → Add credits; free models work without any", "https://openrouter.ai/credits"),
-                    ("Create a key", "Keys → Create key, then paste it above", "https://openrouter.ai/keys"),
-                ])
-            } header: {
-                Text("Your own keys")
-            } footer: {
-                FormFooter("Keys are stored in your Keychain and sent only to the provider that issued them. GPT models use your OpenAI key when it’s set; every other model goes through OpenRouter. Both are pay as you go: a typical rewrite costs well under a cent.")
-            }
+                FormFooter(settings.accessMode == .service
+                    ? "Nothing is logged under any circumstances. Your request goes through a Nib server that forwards it to OpenAI and keeps nothing: no text, no audio, no logs, no account. It only counts today’s requests for an anonymous install token."
+                    : "Each provider’s key is kept in your Keychain, so switching back doesn’t need it again. Only the selected provider’s key is used and it’s sent only to that provider; if it fails, Nib shows the error and never switches to another provider or to Nib’s service.")
             }
 
             Section("Default model") {
@@ -392,14 +372,15 @@ private struct AIPage: View {
                 } label: {
                     SettingLabel(symbol: "cpu", tint: Brand.violet, title: "Model",
                                  subtitle: settings.accessMode == .service
-                                    ? "Nib’s service offers \(modelChoices.count) models; your own key unlocks all \(catalog.models.count)."
+                                    ? "Nib’s service offers \(modelChoices.count) models; your own key unlocks more."
                                     : "Used unless a command picks its own.")
                 }
+                .disabled(modelChoices.count < 2)
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         SettingLabel(symbol: "thermometer.medium", tint: .orange, title: "Temperature",
-                                     subtitle: "Ignored by GPT‑5 and Claude models.")
+                                     subtitle: "Ignored by GPT‑5, Claude and Grok models.")
                         Spacer()
                         Text(settings.temperature, format: .number.precision(.fractionLength(1)))
                             .font(.system(.body, design: .rounded).monospacedDigit())
@@ -438,17 +419,59 @@ private struct AIPage: View {
         .task { if settings.accessMode == .service { settings.refreshServiceConfig() } }
     }
 
-    private var modelChoices: [String] {
-        let models = settings.availableModels
-        if settings.accessMode == .service { return models }
-        return models.contains(settings.defaultModel) ? models : [settings.defaultModel] + models
+    private var provider: ProviderConfig { settings.provider.config }
+
+    private enum Backend: Hashable { case service, provider(ProviderID) }
+
+    /// The service, or one provider: the menu sets both the access mode and the provider.
+    private var backend: Binding<Backend> {
+        Binding(get: { settings.accessMode == .service ? .service : .provider(settings.provider) },
+                set: { choice in
+                    switch choice {
+                    case .service: settings.accessMode = .service
+                    case .provider(let id):
+                        settings.provider = id
+                        settings.accessMode = .ownKeys
+                    }
+                })
     }
 
-    /// On the service, a default the service doesn't offer reads as the service's own default.
+    /// A menu of buttons rather than a Picker: the same control the Commands page uses for models.
+    private var providerMenu: some View {
+        Menu {
+            choice("Nib’s free service", .service)
+            Divider()
+            ForEach(ProviderID.allCases) { id in choice(id.config.name, .provider(id)) }
+        } label: {
+            HStack(spacing: 5) {
+                Text(settings.accessMode == .service ? "Nib’s free service" : provider.name)
+                    .font(.system(size: 13, weight: .medium))
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.07)))
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Choose who runs Nib’s commands")
+    }
+
+    private func choice(_ title: String, _ value: Backend) -> some View {
+        Button { backend.wrappedValue = value } label: {
+            if backend.wrappedValue == value { Label(title, systemImage: "checkmark") } else { Text(title) }
+        }
+    }
+
+    private var modelChoices: [String] { settings.availableModels }
+
+    /// A saved default the current provider (or the service) doesn't offer reads as its default;
+    /// the saved choice is kept, so switching back restores it.
     private var defaultModel: Binding<String> {
-        Binding(get: {
-            modelChoices.contains(settings.defaultModel) ? settings.defaultModel : settings.serviceConfig.defaultModel
-        }, set: { settings.defaultModel = $0 })
+        Binding(get: { settings.effectiveDefaultModel }, set: { settings.defaultModel = $0 })
     }
 }
 
@@ -467,15 +490,24 @@ private struct AccessSummary: View {
                             .font(.system(size: 12))
                     status
                 } else {
-                    Text("Every model and feature, no limits. ").font(.system(size: 12, weight: .semibold))
-                        + Text("Requests go straight to OpenAI or OpenRouter with your key; you pay them directly.")
-                            .font(.system(size: 12))
+                    Text("No Nib limits. ").font(.system(size: 12, weight: .semibold))
+                        + Text(ownKeySummary).font(.system(size: 12))
                 }
             }
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.bottom, 2)
+    }
+
+    private var ownKeySummary: String {
+        let provider = settings.provider.config
+        var text = "Requests go straight to \(provider.shortName) with your key; you pay \(provider.shortName) directly."
+        if provider.id == .xai {
+            text += " Text uses \(provider.textModels().first ?? ""), speech uses \(provider.transcription?.models.first ?? "")."
+        }
+        if !provider.supportsVoice { text += " Voice is off: \(provider.shortName) can’t transcribe audio." }
+        return text
     }
 
     @ViewBuilder private var status: some View {
@@ -524,13 +556,13 @@ private struct SettingLabel: View {
 private struct KeyGuide: View {
     let provider: String
     let note: String
-    let steps: [(title: String, detail: String, url: String)]
+    let steps: [ProviderConfig.Step]
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Color.clear.frame(width: 28, height: 1)
             VStack(alignment: .leading, spacing: 6) {
-                Text("How to get \(provider == "OpenAI" ? "an" : "a") \(provider) key · \(note)")
+                Text("How to get \(["OpenAI", "xAI"].contains(provider) ? "an" : "a") \(provider) API key · \(note)")
                     .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
@@ -565,37 +597,86 @@ private struct KeyGuide: View {
     }
 }
 
-private struct ProviderRow: View {
-    let name: String
-    let symbol: String
-    let tint: Color
-    let prompt: String
-    @Binding var key: String
-    let link: URL
+/// The selected provider's key: a masked field, a link to its console, and an optional check that
+/// sends only the key (no text or audio).
+private struct ProviderKeyRow: View {
+    let provider: ProviderConfig
+    @ObservedObject private var settings = SettingsStore.shared
+    @State private var check: CheckState = .idle
+
+    private enum CheckState: Equatable { case idle, checking, ok, failed(String) }
+
+    private var key: Binding<String> {
+        Binding(get: { settings.apiKey(for: provider.id) },
+                set: { settings.setAPIKey($0, for: provider.id); check = .idle })
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconTile(symbol: symbol, tint: tint, size: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name)
-                HStack(spacing: 4) {
-                    Circle().fill(key.isEmpty ? Color.secondary.opacity(0.5) : .green).frame(width: 6, height: 6)
-                    Text(key.isEmpty ? "Not connected" : "Connected")
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                IconTile(symbol: "key.fill", tint: Brand.ink, size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(provider.shortName) API key")
+                    HStack(spacing: 4) {
+                        Circle().fill(key.wrappedValue.isEmpty ? Color.secondary.opacity(0.5) : .green).frame(width: 6, height: 6)
+                        Text(key.wrappedValue.isEmpty ? "Not set" : "Saved in Keychain")
+                            .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(width: 130, alignment: .leading)
+                SecureField("", text: key, prompt: Text(provider.keyPlaceholder))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity)
+                Button("Check") { runCheck() }
+                    .nibButtonStyle(prominent: false)
+                    .disabled(key.wrappedValue.isEmpty || check == .checking)
+                    .help("Asks \(provider.shortName) whether it accepts this key. Sends no text or audio.")
+                Link(destination: provider.consoleURL) {
+                    Image(systemName: "arrow.up.right.square").foregroundStyle(.secondary)
+                }
+                .help("Open the \(provider.shortName) console to create a key")
             }
-            .frame(width: 120, alignment: .leading)
-            SecureField("", text: $key, prompt: Text(prompt))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity)
-            Link(destination: link) {
-                Image(systemName: "arrow.up.right.square").foregroundStyle(.secondary)
-            }
-            .help("Get a \(name) key")
+            checkStatus
         }
         .padding(.vertical, 2)
+        .onChange(of: provider.id) { _, _ in check = .idle }
+    }
+
+    @ViewBuilder private var checkStatus: some View {
+        HStack(alignment: .top, spacing: 5) {
+            Color.clear.frame(width: 35, height: 1)
+            switch check {
+            case .idle:
+                EmptyView()
+            case .checking:
+                ProgressView().controlSize(.mini)
+                Text("Checking with \(provider.shortName)…")
+            case .ok:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text("\(provider.shortName) accepts this key. This doesn’t check your credit balance.")
+            case .failed(let reason):
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                Text(reason).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.system(size: 11.5))
+        .foregroundStyle(.secondary)
+    }
+
+    private func runCheck() {
+        let provider = provider
+        let key = key.wrappedValue
+        check = .checking
+        Task {
+            let problem = await KeyCheck.run(provider: provider, key: key)
+            await MainActor.run {
+                // Ignore a result for a provider or key that has changed since.
+                guard settings.provider == provider.id, settings.apiKey(for: provider.id) == key else { return }
+                check = problem.map(CheckState.failed) ?? .ok
+            }
+        }
     }
 }
 
@@ -641,8 +722,8 @@ private struct VoicePage: View {
                 if settings.accessMode == .service {
                     SettingRow(symbol: "key.fill", tint: .green, title: "Nib’s service",
                                subtitle: settings.serviceConfig.transcription.enabled
-                                ? "Voice is included: up to \(max(1, settings.serviceConfig.transcription.maxSeconds / 60)) minutes per recording. Your own OpenAI key allows 5."
-                                : "Voice isn’t part of the free service. Switch to your own OpenAI key in AI Models to use it.") {
+                                ? "Voice is included: up to \(max(1, settings.serviceConfig.transcription.maxSeconds / 60)) minutes per recording. Your own OpenAI or xAI key allows 5."
+                                : "Voice isn’t part of the free service. Choose OpenAI or xAI (Grok) with your own key in AI Models to use it.") {
                         if settings.serviceConfig.transcription.enabled {
                             Label("Included", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                         } else {
@@ -650,9 +731,14 @@ private struct VoicePage: View {
                         }
                     }
                 } else {
-                    SettingRow(symbol: "circle.hexagongrid.fill", tint: .black, title: "OpenAI key",
-                               subtitle: "Transcription uses OpenAI; OpenRouter can’t transcribe audio.") {
-                        if settings.openAIKey.isEmpty {
+                    let provider = settings.provider.config
+                    SettingRow(symbol: "key.fill", tint: Brand.ink, title: "\(provider.shortName) API key",
+                               subtitle: provider.supportsVoice
+                                ? "Speech is transcribed by \(provider.shortName), the provider chosen in AI Models."
+                                : "\(provider.shortName) can’t transcribe audio. Choose OpenAI or xAI (Grok) in AI Models to use voice.") {
+                        if !provider.supportsVoice {
+                            Label("No voice", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                        } else if !settings.hasActiveKey {
                             Label("Missing", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
                         } else {
                             Label("Connected", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
@@ -677,11 +763,18 @@ private struct VoicePage: View {
                             Text(settings.serviceConfig.transcription.model).foregroundStyle(.secondary)
                         }
                     }
-                } else {
+                } else if settings.provider == .openai {
                     Picker(selection: $settings.transcriptionModel) {
                         ForEach(SettingsStore.transcriptionModels, id: \.self) { Text($0).tag($0) }
                     } label: {
                         SettingLabel(symbol: "waveform.badge.magnifyingglass", tint: .teal, title: "Transcription model")
+                    }
+                } else if settings.provider.config.supportsVoice {
+                    HStack {
+                        SettingLabel(symbol: "waveform.badge.magnifyingglass", tint: .teal, title: "Transcription model",
+                                     subtitle: "Detects the language and follows switches mid-sentence; your vocabulary is sent as key terms.")
+                        Spacer()
+                        Text(settings.activeTranscriptionModel).foregroundStyle(.secondary)
                     }
                 }
             } header: {
@@ -850,22 +943,25 @@ private struct CommandRow: View {
                 }
             }
             Spacer(minLength: 12)
-            modelMenu
+            if settings.availableModels.count > 1 { modelMenu }
             ShortcutRecorder(commandID: command.id)
         }
         .padding(.vertical, 1)
         .opacity(command.isVoice && !settings.voiceAvailable ? 0.55 : 1)
     }
 
-    private var override: String? { settings.modelOverrides[command.preferenceName] }
+    /// The override, when the current provider (or the service) offers it; others are kept but unused.
+    private var override: String? {
+        settings.modelOverrides[command.preferenceName].flatMap { settings.availableModels.contains($0) ? $0 : nil }
+    }
 
     private var modelMenu: some View {
         Menu {
             Button {
                 settings.modelOverrides[command.preferenceName] = nil
             } label: {
-                if override == nil { Label("Default (\(settings.defaultModel))", systemImage: "checkmark") }
-                else { Text("Default (\(settings.defaultModel))") }
+                if override == nil { Label("Default (\(settings.effectiveDefaultModel))", systemImage: "checkmark") }
+                else { Text("Default (\(settings.effectiveDefaultModel))") }
             }
             Divider()
             ForEach(settings.availableModels, id: \.self) { model in

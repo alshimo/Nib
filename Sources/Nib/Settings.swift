@@ -5,8 +5,11 @@ import ServiceManagement
 
 enum Keychain {
     private static let service = "com.alshimo.nib"
+    /// Snapshots render with placeholder keys and never read or write the real Keychain.
+    private static let isSnapshot = CommandLine.arguments.contains("--snapshot")
 
     static func get(_ account: String) -> String {
+        if isSnapshot { return SettingsStore.snapshotKeys.contains(account) ? "placeholder-\(account)" : "" }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -21,6 +24,7 @@ enum Keychain {
     }
 
     static func set(_ value: String, for account: String) {
+        if isSnapshot { return }
         let base: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -43,7 +47,19 @@ enum Keychain {
 final class SettingsStore: ObservableObject {
     static let shared = SettingsStore()
 
-    private let defaults = UserDefaults.standard
+    /// `--snapshot` renders from a throwaway store, so design reviews never touch real settings.
+    /// NIB_SNAPSHOT_PROVIDER picks what it shows: service, openai, xai or openrouter.
+    private let defaults: UserDefaults = {
+        guard CommandLine.arguments.contains("--snapshot") else { return .standard }
+        let defaults = UserDefaults(suiteName: "nib.snapshot")!
+        defaults.removePersistentDomain(forName: "nib.snapshot")
+        let choice = ProcessInfo.processInfo.environment["NIB_SNAPSHOT_PROVIDER"] ?? "openai"
+        defaults.set(choice == "service" ? "service" : "ownKeys", forKey: "accessMode")
+        defaults.set(ProviderID(rawValue: choice)?.rawValue ?? "openai", forKey: "aiProvider")
+        return defaults
+    }()
+    /// Keychain accounts that have a placeholder key in snapshots (all but OpenRouter's, to show an empty field).
+    static let snapshotKeys: Set<String> = ["openai", "xai"]
     private enum Key {
         static let defaultModel = "defaultModel"
         static let temperature = "temperature"
@@ -56,14 +72,27 @@ final class SettingsStore: ObservableObject {
         static let transcriptionModel = "transcriptionModel"
         static let languages = "languages"
         static let accessMode = "accessMode"
+        static let provider = "aiProvider"
         static let soundEffects = "soundEffects"
         static let serviceConfig = "serviceConfig"
     }
 
-    static let transcriptionModels = ["gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"]
+    static let transcriptionModels = ProviderConfig.openAI.transcription!.models
 
-    @Published var openAIKey: String { didSet { Keychain.set(openAIKey, for: "openai"); adoptOwnKeys() } }
-    @Published var openRouterKey: String { didSet { Keychain.set(openRouterKey, for: "openrouter"); adoptOwnKeys() } }
+    /// API keys by provider, each in its own Keychain item, so switching back needs no re-entry.
+    @Published private(set) var apiKeys: [ProviderID: String]
+
+    func apiKey(for provider: ProviderID) -> String { apiKeys[provider] ?? "" }
+
+    func setAPIKey(_ key: String, for provider: ProviderID) {
+        guard apiKeys[provider] != key else { return }
+        apiKeys[provider] = key
+        Keychain.set(key, for: provider.config.keychainAccount)
+    }
+
+    /// The provider every own-key request uses, text and voice alike.
+    @Published var provider: ProviderID { didSet { defaults.set(provider.rawValue, forKey: Key.provider) } }
+    var activeKey: String { apiKey(for: provider) }
 
     /// A quiet sound when a command finishes or fails.
     @Published var soundEffects: Bool { didSet { defaults.set(soundEffects, forKey: Key.soundEffects) } }
@@ -85,15 +114,40 @@ final class SettingsStore: ObservableObject {
     /// Whether the service answered the last config check. Runtime only.
     @Published var serviceStatus: ServiceStatus = .unknown
 
-    var hasAnyKey: Bool { !openAIKey.isEmpty || !openRouterKey.isEmpty }
-    /// Models the user can pick right now: the service's list, or the whole catalog with own keys.
-    var availableModels: [String] { accessMode == .service ? serviceConfig.models : PromptCatalog.shared.models }
-    /// Voice needs the user's own OpenAI key unless the service says it includes transcription.
-    var voiceAvailable: Bool { accessMode == .ownKeys || serviceConfig.transcription.enabled }
+    /// Whether the selected provider has a key (the service needs none).
+    var hasActiveKey: Bool { !activeKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Models the user can pick right now: the service's list, or the selected provider's.
+    var availableModels: [String] {
+        accessMode == .service ? serviceConfig.models : provider.config.textModels()
+    }
+    /// The default model as it will actually be used.
+    var effectiveDefaultModel: String {
+        accessMode == .service
+            ? (serviceConfig.models.contains(defaultModel) ? defaultModel : serviceConfig.defaultModel)
+            : provider.config.resolveModel(defaultModel)
+    }
+    /// Voice runs on the selected provider when it can transcribe, or on the service when the
+    /// service says it includes transcription. It never borrows another provider.
+    var voiceAvailable: Bool {
+        accessMode == .ownKeys ? provider.config.supportsVoice : serviceConfig.transcription.enabled
+    }
+    /// The transcription model the selected provider uses.
+    var activeTranscriptionModel: String {
+        guard let transcription = provider.config.transcription else { return "" }
+        return transcription.models.contains(transcriptionModel) ? transcriptionModel : transcription.models[0]
+    }
 
-    /// A key that's just been added is meant to be used: leave the service for the user's own keys.
-    private func adoptOwnKeys() {
-        if accessMode == .service && hasAnyKey { accessMode = .ownKeys }
+    /// Existing installs: keep OpenAI when it has a key (or when nothing else does); an install that
+    /// only ever had an OpenRouter key stays on OpenRouter.
+    static func initialProvider(stored: String?, openAIKey: String, openRouterKey: String) -> ProviderID {
+        if let stored, let provider = ProviderID(rawValue: stored) { return provider }
+        return openAIKey.isEmpty && !openRouterKey.isEmpty ? .openrouter : .openai
+    }
+
+    /// New installs start on the service; installs that already have a key keep using it.
+    static func initialAccessMode(stored: String?, keys: [ProviderID: String]) -> AccessMode {
+        if let stored, let mode = AccessMode(rawValue: stored) { return mode }
+        return keys.values.allSatisfy(\.isEmpty) ? .service : .ownKeys
     }
 
     /// Fetches the service's current models and limits in the background (no-op while rendering snapshots).
@@ -173,13 +227,14 @@ final class SettingsStore: ObservableObject {
     @Published var conflictingShortcuts: Set<String> = []
 
     private init() {
-        let savedOpenAIKey = Keychain.get("openai")
-        let savedOpenRouterKey = Keychain.get("openrouter")
-        openAIKey = savedOpenAIKey
-        openRouterKey = savedOpenRouterKey
-        // Installs that already have a key keep using it; new ones start on the service.
-        accessMode = defaults.string(forKey: Key.accessMode).flatMap(AccessMode.init(rawValue:))
-            ?? (savedOpenAIKey.isEmpty && savedOpenRouterKey.isEmpty ? .service : .ownKeys)
+        var savedKeys: [ProviderID: String] = [:]
+        for id in ProviderID.allCases { savedKeys[id] = Keychain.get(id.config.keychainAccount) }
+        apiKeys = savedKeys
+        accessMode = Self.initialAccessMode(stored: defaults.string(forKey: Key.accessMode), keys: savedKeys)
+        let storedProvider = defaults.string(forKey: Key.provider)
+        provider = Self.initialProvider(stored: storedProvider, openAIKey: savedKeys[.openai] ?? "",
+                                        openRouterKey: savedKeys[.openrouter] ?? "")
+
         serviceToken = Keychain.get("nib-service")
         soundEffects = defaults.object(forKey: Key.soundEffects) as? Bool ?? true
         serviceConfig = defaults.data(forKey: Key.serviceConfig)
@@ -204,6 +259,8 @@ final class SettingsStore: ObservableObject {
         languages = defaults.data(forKey: Key.languages)
             .flatMap { try? JSONDecoder().decode([Language].self, from: $0) }
             ?? Self.seedLanguages(shortcuts: savedShortcuts, voiceLanguage: savedVoiceLanguage)
+        // Pinned on first run, so adding another key later never moves the user to another provider.
+        if storedProvider == nil { defaults.set(provider.rawValue, forKey: Key.provider) }
     }
 
     /// First run after languages became editable: the defaults, plus the spoken language and any
@@ -225,17 +282,18 @@ final class SettingsStore: ObservableObject {
     }
 
     func requestSettings() -> AIRequestSettings {
-        AIRequestSettings(openAIKey: openAIKey, openRouterKey: openRouterKey, defaultModel: defaultModel,
+        AIRequestSettings(provider: provider, apiKey: activeKey, defaultModel: defaultModel,
                           modelOverrides: modelOverrides, temperature: temperature, maxTokens: maxTokens,
                           additionalContext: additionalContext, vocabulary: voiceVocabulary, accessMode: accessMode,
                           service: serviceAccess)
     }
 
     func transcriptionSettings() -> TranscriptionSettings {
-        TranscriptionSettings(apiKey: openAIKey,
-                              model: accessMode == .service ? serviceConfig.transcription.model : transcriptionModel,
+        TranscriptionSettings(apiKey: accessMode == .service ? "" : activeKey,
+                              model: accessMode == .service ? serviceConfig.transcription.model : activeTranscriptionModel,
                               language: voiceLanguage, vocabulary: voiceVocabulary,
-                              service: accessMode == .service ? serviceAccess : nil)
+                              service: accessMode == .service ? serviceAccess : nil,
+                              provider: provider)
     }
 
     private var serviceAccess: ServiceAccess {

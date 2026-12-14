@@ -2,8 +2,9 @@ import Foundation
 
 /// Command-line checks, run before the app starts:
 ///   Nib --self-test                         offline checks of the catalog and request building
-///   Nib --complete <command-id> [--model m] reads stdin, calls the API with
-///                                            OPENAI_API_KEY / OPENROUTER_API_KEY, prints the result
+///   Nib --complete <command-id> [--model m] reads stdin, calls the API with OPENAI_API_KEY,
+///                                            XAI_API_KEY or OPENROUTER_API_KEY (or Nib's saved
+///                                            provider), prints the result
 enum SelfTest {
     static func runIfRequested() -> Int32? {
         let args = CommandLine.arguments
@@ -86,14 +87,15 @@ enum SelfTest {
         let mini = AIClient.completionParameters(model: "gpt-4o-mini", temperature: 9, maxTokens: 10)
         check(mini["temperature"] as? Double == 2, "temperature clamped")
 
-        var settings = AIRequestSettings(openAIKey: "a", openRouterKey: "", defaultModel: "gpt-5.6-luna",
+        var settings = AIRequestSettings(provider: .openai, apiKey: "test-openai-key", defaultModel: "gpt-5.6-luna",
                                          modelOverrides: ["translateEs": "z-ai/glm-5.2"], temperature: 0.3,
                                          maxTokens: 1_000, additionalContext: "")
-        check((try? AIClient.route(model: "gpt-5.6-luna", settings: settings))?.provider == "OpenAI", "gpt → OpenAI")
-        check((try? AIClient.route(model: "z-ai/glm-5.2", settings: settings)) == nil, "non-OpenAI needs OpenRouter key")
-        settings.openRouterKey = "b"
-        check((try? AIClient.route(model: "z-ai/glm-5.2", settings: settings))?.provider == "OpenRouter", "other → OpenRouter")
-        settings.openAIKey = ""
+        check((try? AIClient.route(model: "gpt-5.6-luna", settings: settings))?.url.host == "api.openai.com", "OpenAI → api.openai.com")
+        check(settings.model(for: command("translate-es-formal")!) == "gpt-5.6-luna",
+              "OpenAI: an override OpenAI doesn't serve uses OpenAI's default, never OpenRouter")
+        settings.provider = .openrouter
+        settings.apiKey = "test-openrouter-key"
+        check((try? AIClient.route(model: "z-ai/glm-5.2", settings: settings))?.url.host == "openrouter.ai", "OpenRouter → openrouter.ai")
         check((try? AIClient.route(model: "gpt-4o-mini", settings: settings))?.model == "openai/gpt-4o-mini",
               "gpt via OpenRouter gets openai/ prefix")
         check(settings.model(for: command("translate-es-formal")!) == "z-ai/glm-5.2"
@@ -183,13 +185,13 @@ enum SelfTest {
 
         // Usage
         let openRouterReply = Data(#"{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":120,"completion_tokens":30,"cost":0.00042}}"#.utf8)
-        let viaRouter = AIClient.Route(url: URL(string: "https://openrouter.ai")!, key: "k", model: "z-ai/glm-5.2", provider: "OpenRouter")
+        let viaRouter = AIClient.Route(url: URL(string: "https://openrouter.ai")!, key: "k", model: "z-ai/glm-5.2", provider: "OpenRouter", providerID: .openrouter)
         let routerUsage = AIClient.usage(from: openRouterReply, route: viaRouter)
         check(routerUsage?.input == 120 && routerUsage?.output == 30 && routerUsage?.cost == 0.00042, "OpenRouter usage and exact cost parsed")
         let openAIReply = Data(#"{"choices":[{"message":{"content":"hi"}}],"usage":{"prompt_tokens":1000000,"completion_tokens":1000000}}"#.utf8)
-        let direct = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-5.6-luna", provider: "OpenAI")
+        let direct = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-5.6-luna", provider: "OpenAI", providerID: .openai)
         check(AIClient.usage(from: openAIReply, route: direct)?.cost.map { abs($0 - 1.40) < 0.0001 } == true, "OpenAI cost estimated from the price table")
-        let unknown = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-9", provider: "OpenAI")
+        let unknown = AIClient.Route(url: URL(string: "https://api.openai.com")!, key: "k", model: "gpt-9", provider: "OpenAI", providerID: .openai)
         check(AIClient.usage(from: openAIReply, route: unknown).map { $0.cost == nil } == true, "unknown model → no cost, tokens still counted")
         check(AIClient.transcriptionCost(model: "whisper-1", seconds: 120).map { abs($0 - 0.012) < 0.0001 } == true, "transcription cost per minute")
         check(catalog.models.filter(AIClient.isOpenAIModel).allSatisfy { catalog.pricing?[$0] != nil }, "every OpenAI model in the list has a price")
@@ -214,10 +216,10 @@ enum SelfTest {
         withVoice.transcription = ServiceConfig.Transcription(enabled: true, model: "gpt-4o-mini-transcribe", maxSeconds: 120)
         let serviceURL = URL(string: "https://nib.example")!
         let access = ServiceAccess(url: serviceURL, token: "nib_t", config: .fallback)
-        var service = AIRequestSettings(openAIKey: "", openRouterKey: "", defaultModel: "anthropic/claude-sonnet-5",
+        var service = AIRequestSettings(defaultModel: "anthropic/claude-sonnet-5",
                                         modelOverrides: ["translateEs": "gpt-4o-mini"], temperature: 0.3, maxTokens: 1_000,
                                         additionalContext: "", accessMode: .service, service: access)
-        check(service.canRun && !service.hasAnyKey, "the service runs without keys")
+        check(service.canRun && !service.hasKey, "the service runs without keys")
         check(service.model(for: rewrite) == "gpt-5.6-luna" && service.model(for: command("translate-es-formal")!) == "gpt-4o-mini",
               "service: a default it doesn't offer becomes its default; an offered override stays")
         let serviceRoute = try? AIClient.route(model: "gpt-4o-mini", settings: service)
@@ -240,7 +242,8 @@ enum SelfTest {
               && ServiceError.from(data: Data("oops".utf8), response: status(502))?.message.contains("error 502") == true,
               "invalid token detected; 2xx is no error; bare errors get a message")
         service.accessMode = .ownKeys
-        check(!service.canRun && service.model(for: rewrite) == "anthropic/claude-sonnet-5", "own keys need a key; models unrestricted")
+        check(!service.canRun && service.model(for: rewrite) == "gpt-5.6-luna",
+              "own keys need the provider's key; a model the provider lacks becomes its default")
         let viaService = TranscriptionSettings(apiKey: "", model: "gpt-4o-mini-transcribe", language: "fa", vocabulary: "", service: access)
         let serviceMultipart = AIClient.makeTranscriptionRequest(audio: Data([1]), fileName: "r.m4a", settings: viaService, seconds: 42.5, token: "nib_fresh")
         let serviceBody = String(decoding: serviceMultipart.httpBody ?? Data(), as: UTF8.self)
@@ -257,6 +260,8 @@ enum SelfTest {
               && Sounds.sound(for: .success)?.volume == Sounds.volume && Sounds.volume <= 0.25, "feedback sounds exist and are quiet")
         check(TextBridge_isMixed("سلام API"), "mixed Persian/Latin detected")
         check(!TextBridge_isMixed("hello"), "plain English not mixed")
+
+        providerChecks(check: check, command: command)
 
         print(failures == 0 ? "\nAll checks passed." : "\n\(failures) check(s) failed.")
         return failures == 0 ? 0 : 1
@@ -288,7 +293,8 @@ enum SelfTest {
                 let transcript = try await AIClient.transcribe(fileURL: url, settings: transcription)
                 print("transcript (\(transcription.model), \(String(format: "%.1fs", Date().timeIntervalSince(started)))):\n\(transcript)\n")
                 let output = try await AIClient.run(
-                    command: command, text: AIClient.voiceInput(transcript: transcript, selectedText: nil),
+                    command: command, text: AIClient.voiceInput(transcript: transcript, selectedText: nil,
+                                                                vocabulary: transcription.vocabulary),
                     settings: settings,
                     maxTokens: AIClient.voiceMaxTokens(transcript: transcript, configured: settings.maxTokens),
                     requireComplete: true)
@@ -321,16 +327,20 @@ enum SelfTest {
         }
         let env = ProcessInfo.processInfo.environment
         let model = args.firstIndex(of: "--model").flatMap { args.count > $0 + 1 ? args[$0 + 1] : nil }
-        // Without keys in the environment, use the keys and access mode saved in Nib.
-        let saved = (env["OPENAI_API_KEY"] ?? env["OPENROUTER_API_KEY"]) == nil ? SettingsStore.shared.requestSettings() : nil
-        var settings = AIRequestSettings(
-            openAIKey: env["OPENAI_API_KEY"] ?? saved?.openAIKey ?? "",
-            openRouterKey: env["OPENROUTER_API_KEY"] ?? saved?.openRouterKey ?? "",
-            defaultModel: model ?? PromptCatalog.shared.defaultModel, modelOverrides: [:],
-            temperature: 0.3, maxTokens: 1_000, additionalContext: "")
-        if let saved {
-            settings.accessMode = saved.accessMode
-            settings.service = saved.service
+        // A key in the environment picks its provider (NIB_PROVIDER decides when several are set);
+        // otherwise the provider, key and access mode saved in Nib are used.
+        let envNames: [(ProviderID, String)] = [(.openai, "OPENAI_API_KEY"), (.xai, "XAI_API_KEY"), (.openrouter, "OPENROUTER_API_KEY")]
+        let withKeys = envNames.filter { !(env[$0.1] ?? "").isEmpty }
+        let chosen = withKeys.first { $0.0.rawValue == env["NIB_PROVIDER"] } ?? withKeys.first
+        var settings: AIRequestSettings
+        if let (provider, name) = chosen {
+            settings = AIRequestSettings(provider: provider, apiKey: env[name] ?? "",
+                                         defaultModel: model ?? provider.config.defaultTextModel(), modelOverrides: [:],
+                                         temperature: 0.3, maxTokens: 1_000, additionalContext: "")
+        } else {
+            settings = SettingsStore.shared.requestSettings()
+            settings.modelOverrides = [:]
+            if let model { settings.defaultModel = model }
         }
         let input = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -340,7 +350,7 @@ enum SelfTest {
                 let started = Date()
                 let output = try await AIClient.run(command: command, text: input, settings: settings)
                 print(output)
-                let via = settings.usesService ? "\(settings.model(for: command)) via \(NibService.name)" : settings.defaultModel
+                let via = "\(settings.model(for: command)) via \(settings.usesService ? NibService.name : settings.provider.config.shortName)"
                 FileHandle.standardError.write(Data(String(format: "[%@, %.2fs]\n", via, Date().timeIntervalSince(started)).utf8))
                 return 0
             } catch {

@@ -82,7 +82,7 @@ struct AboutPage: View {
 
             Section("Privacy") {
                 SettingRow(symbol: "lock.fill", tint: .green, title: "Your text goes only to your AI provider",
-                           subtitle: "Selected text and voice recordings are sent to OpenAI or OpenRouter, with your own key, only when you run a command. API keys are stored in the Keychain; recordings are deleted after transcription.") {
+                           subtitle: "Selected text and voice recordings are sent only to the AI provider you chose (OpenAI, xAI or OpenRouter), with your own key, and only when you run a command. API keys are stored in the Keychain; recordings are deleted after transcription.") {
                     EmptyView()
                 }
             }

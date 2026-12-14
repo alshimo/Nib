@@ -107,7 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 entry.isEnabled = !runner.isBusy || (runner.isRecording && command.isVoice)
                 if command.isVoice && !settings.voiceAvailable {
                     entry.isEnabled = false
-                    entry.toolTip = "Voice needs your own OpenAI key (Settings → AI Models)."
+                    entry.toolTip = settings.accessMode == .service
+                        ? "Voice needs your own OpenAI or xAI key (Settings → AI Models)."
+                        : "\(settings.provider.config.shortName) can’t transcribe audio. Choose OpenAI or xAI in Settings → AI Models."
                 }
                 menu.addItem(entry)
             }
@@ -160,9 +162,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let front = NSWorkspace.shared.frontmostApplication, front != .current {
             appBeforeSettings = front
         }
+        let wasMenuBarOnly = NSApp.activationPolicy() != .regular
+        let alreadyFront = NSApp.isActive || NSWorkspace.shared.frontmostApplication == .current
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
         settingsWindow?.makeKeyAndOrderFront(nil)
+        if wasMenuBarOnly && alreadyFront {
+            // Opened again from Finder or the Dock (or first launch): macOS made Nib frontmost while it
+            // was still menu-bar-only. Becoming a regular app in that state leaves it without working
+            // event routing: menus appear but never receive a click, and the app looks frozen.
+            // Handing activation away and taking it back gives it a normal activation.
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.activate()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let window = self?.settingsWindow, window.isVisible else { return }
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+            }
+        } else {
+            NSApp.activate()
+        }
     }
 
     @objc private func settingsWillClose(_ notification: Notification) {

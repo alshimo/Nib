@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where requests go: Nib's hosted service (works without a key, within daily limits)
-/// or the user's own OpenAI/OpenRouter keys (everything, no limits).
+/// or the user's own key for one provider (see ProviderID).
 enum AccessMode: String, Codable {
     case service, ownKeys
 }

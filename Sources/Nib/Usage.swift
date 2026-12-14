@@ -9,7 +9,7 @@ struct ModelUsage: Codable, Equatable {
     var outputTokens = 0
     /// Seconds of audio transcribed (transcription models only).
     var audioSeconds: Double = 0
-    /// USD: exact from OpenRouter, estimated from the price table for direct OpenAI requests.
+    /// USD: as reported by OpenRouter and xAI, estimated from the price table for direct OpenAI requests.
     var cost: Double = 0
     /// Requests whose cost couldn't be worked out (no price for the model).
     var unpricedRequests = 0
@@ -173,7 +173,7 @@ struct UsageView: View {
 
     private var footnote: String {
         var text = "Since \(ledger.since.formatted(date: .abbreviated, time: .omitted)), counted on this Mac only. "
-        text += "OpenRouter costs are what it charged; OpenAI costs are estimates from list prices."
+        text += "OpenRouter and xAI text costs are what they reported; OpenAI costs are estimates from list prices; xAI transcription has no listed price."
         if ledger.byModel.keys.contains(where: { $0.hasSuffix(" (Nib)") }) {
             text += " Rows marked (Nib) ran on Nib’s free service and cost you nothing; the figure is what Nib paid."
         }
