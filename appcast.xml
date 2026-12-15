@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 1.0.2</title>
-      <pubDate>Tue, 15 Dec 2026 18:29:34 +0000</pubDate>
-      <sparkle:version>15</sparkle:version>
-      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+      <title>Nib 1.0.3</title>
+      <pubDate>Tue, 15 Dec 2026 23:40:01 +0000</pubDate>
+      <sparkle:version>16</sparkle:version>
+      <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.2</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Rewrite, tone and reply commands now keep the language of your text: Persian stays Persian, Spanish stays Spanish. Only the Translate commands translate.</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.2/Nib.zip" type="application/octet-stream" sparkle:edSignature="DSlsIjyFb8Ya1CBbTymC2ygeMy+1Z86BF2CN5a9Bz0LodOQjkd20g46B/PZ9ihlgBZWHXoPzyvsvohYaeBhdAg==" length="4286231"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.3</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Friendly Rewrite and Add Humor no longer turn English text into Persian. Rewrite commands always answer in the language your text is written in.</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.3/Nib.zip" type="application/octet-stream" sparkle:edSignature="YurieytSnTL3AEKCOwc2M5qzUcRU/g8OCIWVYAtzY0UiB3kUgl9tcXdzehxqDjDwKNq1zZ1hz146/nfQfIGxAw==" length="4286310"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Ubls5SCRMlVP4xove89+3QF55jV46RBK6z8FkvfUsD9g04+0OTzApjanuTike/RJKFuLWQ7PvGk0GQFLrgW/AQ==
-length: 1131
+edSignature: 02SQxL0wOTzjT3zPO0VAByZ7dqoSF9Z/BMPJvA9TBtZiVOgrdRzIZ33URWXTa745u7/5Sr/Z4CCS05rNMF2kDA==
+length: 1122
 -->
