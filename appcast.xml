@@ -4,22 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 1.0.1</title>
-      <pubDate>Mon, 14 Dec 2026 14:47:11 +0000</pubDate>
-      <sparkle:version>14</sparkle:version>
-      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <title>Nib 1.0.2</title>
+      <pubDate>Tue, 15 Dec 2026 18:29:34 +0000</pubDate>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.1</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Nib is now signed and notarized by Apple, so it opens without the Privacy &amp; Security workaround</li>
-<li>Use xAI (Grok) with your own key, alongside OpenAI and OpenRouter, for text and voice</li>
-<li>Each provider’s key is saved separately, so switching back needs no re-entry</li>
-<li>Fixed Settings appearing frozen when Nib was opened again from Finder or the Dock</li>
-<li>Better voice replies, dictation and spoken-translation results</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.1/Nib.zip" type="application/octet-stream" sparkle:edSignature="5kPklySl2PxVMS8lspAJpISTXQjqyl01zRyyovbbHDc7n1WfxAi2gyNp8YLCSQDHg4VkESSELIoOI7eJxEmaBA==" length="4283679"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.2</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Rewrite, tone and reply commands now keep the language of your text: Persian stays Persian, Spanish stays Spanish. Only the Translate commands translate.</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.2/Nib.zip" type="application/octet-stream" sparkle:edSignature="DSlsIjyFb8Ya1CBbTymC2ygeMy+1Z86BF2CN5a9Bz0LodOQjkd20g46B/PZ9ihlgBZWHXoPzyvsvohYaeBhdAg==" length="4286231"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 67ur4BE5g4iSj9Q0fC9D6WnhsZl0x5AALbP4PXxObCQFpnbBxm/Yc2zbFWY3EMdrSjBcB6vscGPAA0ZpeWe3Cw==
-length: 1423
+edSignature: Ubls5SCRMlVP4xove89+3QF55jV46RBK6z8FkvfUsD9g04+0OTzApjanuTike/RJKFuLWQ7PvGk0GQFLrgW/AQ==
+length: 1131
 -->
