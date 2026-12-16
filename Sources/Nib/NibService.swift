@@ -78,7 +78,7 @@ struct ServiceError: LocalizedError {
 enum NibService {
     static let name = "Nib’s service"
     /// The deployed Worker. `defaults write com.alshimo.nib serviceURL http://localhost:8787` points at a dev server.
-    static let defaultURL = URL(string: "https://nib.alireza.sh")!
+    static let defaultURL = URL(string: "https://nib.extendr.app")!
     static var baseURL: URL {
         UserDefaults.standard.string(forKey: "serviceURL").flatMap(URL.init(string:)) ?? defaultURL
     }
