@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Builds build/Nib.app: compiles the Swift package, assembles the bundle with
-# its icon and prompts, and signs it ad hoc with a stable identifier so macOS
-# keeps Accessibility and Keychain approval across rebuilds.
+# its icon and prompts, and signs it. With a Developer ID certificate in the
+# Keychain it signs with that, so macOS treats every build as the same app as
+# the releases: Accessibility approval and Keychain access carry over with no
+# password prompt. Without one it signs ad hoc, and macOS asks for the Keychain
+# password again on each new build. NIB_SIGN_ID picks a certificate by name;
+# NIB_SIGN_ID=- forces ad hoc.
 #
 #   scripts/build.sh             build
 #   scripts/build.sh --test      build, then run offline checks
@@ -42,13 +46,21 @@ FW="$APP/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$BIN/Sparkle.framework" "$FW"
 rm -rf "$FW/Versions/B/XPCServices" "$FW/XPCServices"
-codesign --force --sign - "$FW/Versions/B/Autoupdate"
-codesign --force --sign - "$FW/Versions/B/Updater.app"
-codesign --force --sign - "$FW"
+SIGN_ID="${NIB_SIGN_ID:-$(security find-identity -v -p codesigning 2>/dev/null \
+  | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
+SIGN_ID="${SIGN_ID:--}"
+codesign --force --sign "$SIGN_ID" "$FW/Versions/B/Autoupdate"
+codesign --force --sign "$SIGN_ID" "$FW/Versions/B/Updater.app"
+codesign --force --sign "$SIGN_ID" "$FW"
 
-codesign --force --sign - --identifier "$ID" \
-  --requirements "=designated => identifier \"$ID\"" "$APP"
-echo "Built $PWD/$APP"
+if [[ "$SIGN_ID" == - ]]; then
+  codesign --force --sign - --identifier "$ID" \
+    --requirements "=designated => identifier \"$ID\"" "$APP"
+  echo "Built $PWD/$APP (ad hoc signed)"
+else
+  codesign --force --sign "$SIGN_ID" --identifier "$ID" "$APP"
+  echo "Built $PWD/$APP (signed: $SIGN_ID)"
+fi
 
 for arg in "$@"; do
   case "$arg" in
