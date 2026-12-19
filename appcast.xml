@@ -4,18 +4,18 @@
     <title>Nib</title>
     <link>https://github.com/alshimo/Nib</link>
     <item>
-      <title>Nib 1.0.4</title>
-      <pubDate>Wed, 16 Dec 2026 14:22:55 +0000</pubDate>
-      <sparkle:version>17</sparkle:version>
-      <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+      <title>Nib 1.0.5</title>
+      <pubDate>Sat, 19 Dec 2026 00:00:04 +0000</pubDate>
+      <sparkle:version>18</sparkle:version>
+      <sparkle:shortVersionString>1.0.5</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.4</sparkle:fullReleaseNotesLink>
-      <description><![CDATA[<h3>What’s new</h3><ul><li>Nib’s service has moved to a new address. Update to keep using Nib without your own API key.</li></ul>]]></description>
-      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.4/Nib.zip" type="application/octet-stream" sparkle:edSignature="3FwO7PUraYqv5MNYi23ezgBldowHSFj7AEaGkQoKShyDf9POg8tDb7QKhx/LL8rlm+ltOEoc7151PEtpwbJ/AQ==" length="4286285"/>
+      <sparkle:fullReleaseNotesLink>https://github.com/alshimo/Nib/releases/tag/v1.0.5</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<h3>What’s new</h3><ul><li>Voice commands can use the microphone again. Since 1.0.1 macOS was blocking it.</li></ul>]]></description>
+      <enclosure url="https://github.com/alshimo/Nib/releases/download/v1.0.5/Nib.zip" type="application/octet-stream" sparkle:edSignature="DuoRm3rYwoo8uPmT8kFF5U/Cp+ToxzKh1lwKMLL1MgEbZUuPF6gXFDphUzHr2gjUzo8NTDqxGtyuBEBBVtHbAA==" length="4295754"/>
     </item>
   </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: CFyrs/cqu49n28r4mUrN11SVKJjgyKyFt2wosuQo+6XjJfYfh/2c6SQYYQnOl1YR4NdSVAU7avB38NP9KGk/CA==
-length: 1072
+edSignature: MNG3S2GtkEFiaj+GLz+RGY6Kqsr/NH0f0IAAYg7sOScLfaI5+fIheUCegGzMhJ41qgr/zQk3kBZfJvGnWagNCQ==
+length: 1057
 -->
