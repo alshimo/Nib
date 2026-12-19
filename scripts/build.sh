@@ -49,16 +49,21 @@ rm -rf "$FW/Versions/B/XPCServices" "$FW/XPCServices"
 SIGN_ID="${NIB_SIGN_ID:-$(security find-identity -v -p codesigning 2>/dev/null \
   | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 SIGN_ID="${SIGN_ID:--}"
-codesign --force --sign "$SIGN_ID" "$FW/Versions/B/Autoupdate"
-codesign --force --sign "$SIGN_ID" "$FW/Versions/B/Updater.app"
-codesign --force --sign "$SIGN_ID" "$FW"
+# Release builds (--universal) get the hardened runtime and a timestamp, which notarization needs.
+SIGN_ARGS=(--force --sign "$SIGN_ID")
+if [[ "$SIGN_ID" != - && " $* " == *" --universal "* ]]; then
+  SIGN_ARGS+=(--options runtime --timestamp)
+fi
+codesign "${SIGN_ARGS[@]}" "$FW/Versions/B/Autoupdate"
+codesign "${SIGN_ARGS[@]}" "$FW/Versions/B/Updater.app"
+codesign "${SIGN_ARGS[@]}" "$FW"
 
 if [[ "$SIGN_ID" == - ]]; then
-  codesign --force --sign - --identifier "$ID" \
+  codesign --force --sign - --identifier "$ID" --entitlements packaging/Nib.entitlements \
     --requirements "=designated => identifier \"$ID\"" "$APP"
   echo "Built $PWD/$APP (ad hoc signed)"
 else
-  codesign --force --sign "$SIGN_ID" --identifier "$ID" "$APP"
+  codesign "${SIGN_ARGS[@]}" --identifier "$ID" --entitlements packaging/Nib.entitlements "$APP"
   echo "Built $PWD/$APP (signed: $SIGN_ID)"
 fi
 
